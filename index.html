@@ -9857,9 +9857,17 @@ body.dark-mode #auth-screen .auth-return-btn:hover {
 #page-student-dashboard table td { border-color:#edf2f1; font-size:11px; }
 
 /* Loading retains the familiar logo, but feels like part of the product. */
+body:is(.dark-mode,.dark) {
+  --loader-backdrop:rgba(7,17,24,.92);
+  --loader-surface:#142832;
+  --loader-edge:#36565e;
+  --loader-title:#f4fbfa;
+  --loader-accent:#81e4d3;
+  --loader-caption:#bed5da;
+}
 .jw-global-loading-overlay,
 .jw-data-loading-overlay {
-  background:rgba(241,247,246,.84) !important;
+  background:var(--loader-backdrop,rgba(241,247,246,.84)) !important;
   backdrop-filter:blur(18px) saturate(.9) !important;
 }
 .jw-global-loading-card,
@@ -9867,10 +9875,34 @@ body.dark-mode #auth-screen .auth-return-btn:hover {
 .jw-loader-card {
   width:min(350px,calc(100vw - 38px)) !important;
   padding:28px !important;
-  border:1px solid rgba(183,215,209,.9) !important;
+  border:1px solid var(--loader-edge,rgba(183,215,209,.9)) !important;
   border-radius:24px !important;
-  background:rgba(255,255,255,.94) !important;
+  background:var(--loader-surface,#fff) !important;
   box-shadow:0 28px 80px rgba(17,49,57,.14) !important;
+}
+/* Keep the letters and status at full contrast throughout the pulse. */
+body :is(.jw-blink-logo,.jw-global-blink-logo) { animation:none; }
+body :is(.jw-global-blink-logo-mark,.jw-data-loading-logo,.jw-blink-mark,.jw-blink-logo-mark) {
+  animation:none;
+  color:#fff;
+}
+@media (prefers-reduced-motion:no-preference) {
+  body :is(.jw-global-blink-logo-mark,.jw-data-loading-logo,.jw-blink-mark,.jw-blink-logo-mark) {
+    animation:jwLoaderPulse 1.35s ease-in-out infinite;
+  }
+}
+@keyframes jwLoaderPulse {
+  0%,100% { transform:scale(.97); }
+  50% { transform:scale(1.04); }
+}
+body :is(.jw-global-blink-logo-text,.jw-blink-text,.jw-blink-logo-text,.jw-data-loading-title) {
+  color:var(--loader-title,#102832);
+}
+body :is(.jw-global-blink-logo-text,.jw-blink-text,.jw-blink-logo-text) span {
+  color:var(--loader-accent,#106e65);
+}
+body :is(.jw-global-loader-caption,.jw-loader-caption,.jw-data-loading-text) {
+  color:var(--loader-caption,#465f67);
 }
 .jw-global-blink-logo-mark,
 .jw-data-loading-logo,
