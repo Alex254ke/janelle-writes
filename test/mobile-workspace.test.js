@@ -58,17 +58,22 @@ test('revision orders remain selectable when the submission list refreshes', () 
   const select = { value:'QA-REVISION', innerHTML:'' };
   const context = {
     document:{ getElementById() { return select; } },
-    currentUser:{ email:'writer@test.invalid' },
+    currentUser:{ email:'writer@test.invalid', role:'writer' },
+    esc:String,
     sameEmail:(a, b) => a.toLowerCase() === b.toLowerCase(),
     tasks:[
       { id:'QA-REVISION', subject:'Revise introduction', taken_by:'writer@test.invalid', status:'revision' },
       { id:'OTHER-WRITER', subject:'Private task', taken_by:'other@test.invalid', status:'progress' },
-      { id:'UNDER-REVIEW', subject:'Already submitted', taken_by:'writer@test.invalid', status:'submitted' }
+      { id:'UNDER-REVIEW', subject:'Already submitted', taken_by:'writer@test.invalid', status:'submitted',revision_notes:'Earlier request' },
+      { id:'ACTIVE', subject:'Assigned', taken_by:'writer@test.invalid', status:'in_progress' }
     ]
   };
   vm.createContext(context);
+  vm.runInContext(source('writerTaskNeedsSubmitButton', 'openWriterSubmitForTask'), context);
   vm.runInContext(source('populateWriterSubmitSelect', 'toggleSubmitSection'), context);
   context.populateWriterSubmitSelect();
+  assert.match(select.innerHTML, /value="ACTIVE"/);
+  assert.equal(context.writerTaskNeedsSubmitButton(context.tasks[2]),false);
   assert.match(select.innerHTML, /value="QA-REVISION"/);
   assert.doesNotMatch(select.innerHTML, /OTHER-WRITER|UNDER-REVIEW/);
   assert.equal(select.value, 'QA-REVISION');

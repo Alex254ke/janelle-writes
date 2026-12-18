@@ -19790,8 +19790,8 @@ function startRevision(id) {
 function populateWriterSubmitSelect() {
   const sel = document.getElementById('writer-submit-select');
   const selected = sel.value;
-  const myTasks = tasks.filter(t => sameEmail(t.taken_by, currentUser.email) && ['progress','pending','late','revision'].includes(t.status));
-  sel.innerHTML = '<option value="">— Select Order —</option>' + myTasks.map(t => `<option value="${t.id}">${t.id} — ${t.subject}</option>`).join('');
+  const myTasks = tasks.filter(writerTaskNeedsSubmitButton);
+  sel.innerHTML = '<option value="">— Select Order —</option>' + myTasks.map(t => `<option value="${esc(t.id)}">${esc(t.id)} — ${esc(t.subject)}</option>`).join('');
   if (myTasks.some(t => t.id === selected)) sel.value = selected;
 }
 
@@ -24589,18 +24589,7 @@ function writerTaskNeedsSubmitButton(t) {
   if (!t || currentUser?.role !== 'writer') return false;
   if (!sameEmail(t.taken_by, currentUser.email)) return false;
 
-  const status = String(t.status || '').toLowerCase();
-
-  // Button appears only while the task still needs work/submission.
-  if (['completed', 'cancelled', 'disputed'].includes(status)) return false;
-
-  // In progress / pending / late tasks should always show the submit shortcut.
-  if (['progress', 'pending', 'late'].includes(status)) return true;
-
-  // Revision tasks may need a new file/link/text submission.
-  if (status === 'revision' || t.revision_notes) return true;
-
-  return false;
+  return ['progress','in_progress','pending','late','revision'].includes(String(t.status || '').toLowerCase());
 }
 
 function openWriterSubmitForTask(taskId) {
@@ -25460,7 +25449,7 @@ function renderWriterBidsPage() {
           <div class="writer-bid-next">${esc(writerBidNextStep(t, b))}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
             <button class="btn btn-outline btn-sm" onclick="empViewTask('${escJS(t.id)}')">View Task</button>
-            ${isSelected ? `<button class="btn btn-primary btn-sm" onclick="openWriterSubmitForTask('${escJS(t.id)}')">Submit Work</button>` : ''}
+            ${isSelected && writerTaskNeedsSubmitButton(t) ? `<button class="btn btn-primary btn-sm" onclick="openWriterSubmitForTask('${escJS(t.id)}')">Submit Work</button>` : ''}
             ${stillOpen ? `<button class="btn btn-outline btn-sm" onclick="openTakeOrderModal('${escJS(t.id)}')">View My Request</button>` : ''}
           </div>
         </div>`;
@@ -28410,7 +28399,7 @@ function taskDetailActionsHtml(t) {
   } catch {}
 
   try {
-    if (currentUser?.role === 'writer' && typeof taskForWriter === 'function' && taskForWriter(t, currentUser.email) && !['completed','cancelled','disputed'].includes(String(t.status || '').toLowerCase())) {
+    if (writerTaskNeedsSubmitButton(t)) {
       actions.push(`<button class="btn btn-primary" onclick="openWriterSubmitForTask('${escJS(t.id)}')">📤 Submit Work</button>`);
     }
   } catch {}
@@ -29360,7 +29349,7 @@ window.taskDetailActionsHtml=function(t){
   var a=[];
   a.push('<button class="btn btn-outline" onclick="return returnFromTaskDetails(event)">← Back</button>');
   try{if(typeof canCurrentUserSeeTask==='function'&&canCurrentUserSeeTask(t))a.push('<button class="btn btn-outline" onclick="openMessagesForTask(\''+escJS(t.id)+'\')">💬 Message</button>')}catch(e){}
-  try{if(currentUser&&currentUser.role==='writer'&&typeof taskForWriter==='function'&&taskForWriter(t,currentUser.email)&&!['completed','cancelled','disputed'].includes(String(t.status||'').toLowerCase()))a.push('<button class="btn btn-primary" onclick="openWriterSubmitForTask(\''+escJS(t.id)+'\')">📤 Submit Work</button>')}catch(e){}
+  try{if(writerTaskNeedsSubmitButton(t))a.push('<button class="btn btn-primary" onclick="openWriterSubmitForTask(\''+escJS(t.id)+'\')">📤 Submit Work</button>')}catch(e){}
   if(currentUser&&currentUser.role==='writer'&&!t.taken_by&&t.status==='pending')a.push('<button class="btn btn-primary" onclick="document.getElementById(\'writer-bid-message\')?.focus()">📝 Bid / Request</button>');
   try{if((currentUser&&['employer','student'].includes(currentUser.role)||(typeof isJwAdmin==='function'&&isJwAdmin()))&&typeof canRequestReassign==='function'&&canRequestReassign(t))a.push('<button class="btn btn-warn" onclick="requestReassignOrder(\''+escJS(t.id)+'\')">🔁 Request Reassign</button>')}catch(e){}
   try{
