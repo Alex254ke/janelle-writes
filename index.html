@@ -13680,7 +13680,7 @@ body.dark-mode .jw-live-indicator {
         <div class="form-group"><label class="form-label">Number of Words</label><input type="number" class="form-input" id="emp-words" placeholder="e.g. 1500" min="100" oninput="empCalcTotal()"></div>
         <div class="form-group"><label class="form-label">Number of Pages</label><input type="number" class="form-input" id="emp-pages" placeholder="e.g. 5" min="1" oninput="empCalcTotal()"></div>
         <div class="form-group"><label class="form-label" id="emp-price-label">Price per Page (KES)</label><input type="number" class="form-input" id="emp-price" placeholder="e.g. 300" min="0" oninput="empCalcTotal()"></div>
-        <div class="form-group"><label class="form-label" id="emp-total-label">Total Amount (KES)</label><input type="text" class="form-input" id="emp-total" placeholder="Auto-calculated" readonly style="background:var(--teal-pale);font-weight:600;color:var(--teal-dark);"></div>
+        <div class="form-group"><label class="form-label" id="emp-total-label">Total Amount (KES)</label><input type="text" class="form-input" id="emp-total" placeholder="Auto-calculated" readonly style="font-weight:600;"></div>
         <div class="form-group"><label class="form-label">Citation Style</label>
           <select class="form-select" id="emp-style">
             <option value="APA">APA</option><option value="MLA">MLA</option><option value="Harvard">Harvard</option>
@@ -17989,6 +17989,15 @@ function walletTxAmount(tx) {
   return Math.max(0, Number(tx?.amount || 0));
 }
 
+function walletCurrency(tx) {
+  const code = tx?.metadata?.currency_code || 'KES';
+  return /^[A-Z]{3}$/.test(code) ? code : 'Unknown';
+}
+
+function walletAmountText(tx) {
+  return walletCurrency(tx) + ' ' + walletTxAmount(tx).toLocaleString('en-KE');
+}
+
 function walletBalance(transactions = [], holdPendingDebits = true) {
   const txs = Array.isArray(transactions) ? transactions.map(normalizeWalletTx) : [];
   return txs.reduce((sum, tx) => {
@@ -18080,7 +18089,7 @@ async function renderWalletPage() {
         </tr></thead><tbody>
           ${rows.map(tx => `<tr style="border-bottom:1px solid var(--border);">
             <td style="padding:12px 14px;font-weight:700;">${esc(walletTypeLabel(tx.type))}</td>
-            <td style="padding:12px 14px;text-align:right;font-weight:700;">KES ${walletTxAmount(tx).toLocaleString()}</td>
+            <td style="padding:12px 14px;text-align:right;font-weight:700;">${esc(walletAmountText(tx))}</td>
             <td style="padding:12px 14px;font-size:12px;">${esc(walletReference(tx))}</td>
             <td style="padding:12px 14px;">${walletStatusBadge(tx.status)}</td>
             <td style="padding:12px 14px;font-size:12px;color:var(--muted);">${tx.created_at ? fmtDate(tx.created_at) : '—'}</td>
@@ -18986,7 +18995,7 @@ function renderStudentDashboard() {
       <td style="color:var(--rust);">${fmtDate(t.deadline)}</td>
       <td>${statusBadgeForTask(t)}</td>
       <td>${payBadge(t.payment)}</td>
-      <td class="text-gold">KES ${Number(t.total || 0).toLocaleString()}</td>
+      <td class="text-gold">${esc(studentTaskAmountText(t))}</td>
     </tr>
   `).join('');
 }
@@ -19026,7 +19035,7 @@ function renderEmpTasks() {
       <td>${statusBadgeForTask(t)}</td>
       <td style="font-size:12px;color:var(--muted);">${t.taken_by_name || '<em>Unassigned</em>'}${t.taken_by ? publicRatingPanelForUser(t.taken_by, 'writer', { compact:true }) + smallPartnerProfileButton(t.taken_by, t.taken_by_name) + reminderMiniStatus(t) : ''}</td>
       <td>${payBadge(t.payment)}</td>
-      <td style="font-weight:600;">KES ${t.total.toLocaleString()}</td>
+      <td style="font-weight:600;">${esc(taskVisibleAmountText(t))}</td>
       <td>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-outline btn-sm" data-task-id="${escJS(t.id)}" onclick="openTaskDetailsPage('${escJS(t.id)}', { returnPage: 'emp-tasks' })">Open Page ${(()=>{ const f=parseSubmittedFiles(t.submitted_files); return f.length||t.submitted_link||t.submitted_text?'<span style="background:var(--teal);color:#fff;font-size:9px;padding:1px 5px;border-radius:10px;margin-left:3px;">📎 '+((f.length)||'link')+'</span>':'' })()}</button>
@@ -19035,7 +19044,7 @@ function renderEmpTasks() {
           ${hasOpenDispute(t) ? `<button class="btn btn-warn btn-sm" onclick="navigate('disputes')">View Dispute</button>` : ''}
           ${t.status==='completed' && t.taken_by ? `<button class="btn btn-revision btn-sm" onclick="openRevisionModal('${t.id}')">Revise</button><button class="btn btn-primary btn-sm" onclick="openRatingModal('${t.id}','writer')">Rate</button>` : ''}
           ${canCancelTask(t) ? `<button class="btn btn-danger btn-sm" onclick="openCancelOrderModal('${t.id}')">Cancel</button>` : ''}
-          ${t.payment==='unpaid' && t.total>0 && !isCancelledTask(t) ? `<button class="btn btn-success btn-sm" onclick="empMarkPaid('${t.id}')">Mark Paid</button>` : ''}
+          ${t.payment==='unpaid' && t.total>0 && !isCancelledTask(t) ? `<button class="btn btn-success btn-sm" onclick="empMarkPaid('${escJS(t.id)}')">${currentUser.role==='student' ? 'Payment options' : 'Mark Paid'}</button>` : ''}
         </div>
       </td>
     </tr>
@@ -21556,6 +21565,13 @@ async function recordCommissionIfPaid(task) {
 }
 
 empMarkPaid = function(id) {
+  if (currentUser?.role === 'student') {
+    const order = getTaskById(id);
+    if (!order) return;
+    navigate('wallet');
+    notify('Order ' + order.id + ' · ' + studentTaskAmountText(order) + '. Contact admin for payment guidance.');
+    return;
+  }
   notify('Enter your M-Pesa code so admin can verify this payment.');
   openPaymentCenterForOrder(id);
 };
@@ -22071,7 +22087,7 @@ async function renderAdminWalletRequests(targetId = 'admin-wallet-requests') {
             return `<tr style="border-bottom:1px solid var(--border);">
             <td style="padding:12px 14px;font-size:12px;"><strong>${esc(user.name || tx.user_email)}</strong><div style="color:var(--muted);">${esc(tx.user_email)}</div></td>
             <td style="padding:12px 14px;font-weight:700;">${esc(walletTypeLabel(tx.type))}</td>
-            <td style="padding:12px 14px;text-align:right;font-weight:700;">KES ${walletTxAmount(tx).toLocaleString()}</td>
+            <td style="padding:12px 14px;text-align:right;font-weight:700;">${esc(walletAmountText(tx))}</td>
             <td style="padding:12px 14px;font-size:12px;">${esc(walletReference(tx))}</td>
             <td style="padding:12px 14px;">
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -22341,6 +22357,9 @@ verify2FA = async function() {
 //  INTERNATIONAL STUDENT CURRENCY + PRIVATE PRICING PATCH
 // ══════════════════════════════════════════════════════
 const JW_STANDARD_STUDENT_WRITER_RATE_KES = 300;
+const JW_KES = { code:'KES', symbol:'KES' };
+let studentQuote = null;
+let quoteRequest = null;
 let _studentFinanceRows = [];
 
 const JW_COUNTRY_CURRENCY_MAP = {
@@ -22406,35 +22425,39 @@ function writerRateText(t) {
 }
 
 function studentFinanceForTask(id) {
-  return (_studentFinanceRows || []).find(r => String(r.task_id || '') === String(id || '')) || null;
+  return _studentFinanceRows.find(r => String(r.task_id) === String(id) &&
+    (isJwAdmin() || (currentUser?.role === 'student' && r.student_email?.toLowerCase() === currentUser.email.toLowerCase()))) || null;
 }
 
-function studentTaskCurrencyInfo(t) {
+function studentChargeText(t, perPage = false) {
   const f = studentFinanceForTask(t?.id);
-  if (f?.currency_code) return { code: f.currency_code, symbol: f.currency_symbol || f.currency_code };
-  if (t?.student_currency_code) return { code: t.student_currency_code, symbol: t.student_currency_symbol || t.student_currency_code };
-  return userCurrencyInfo();
+  const amount = perPage ? (f?.student_price_per_page ?? t?.student_price_per_page ?? t?.client_price_per_page)
+                         : (f?.student_total ?? t?.student_total ?? t?.client_total);
+  // A task total is always KES. Never pair it with a profile's currency.
+  if (amount == null) {
+    if (t?.student_currency_symbol === 'KSh') return 'Price pending verification';
+    return currencyAmount(perPage ? t?.price_per_page : t?.total, JW_KES);
+  }
+  const code = f?.currency_code || t?.student_currency_code || 'KES';
+  if (!/^[A-Z]{3}$/.test(code)) return 'Price pending verification';
+  return currencyAmount(amount, { code, symbol:code });
 }
 
 function studentTaskAmountText(t) {
-  const f = studentFinanceForTask(t?.id);
-  const info = studentTaskCurrencyInfo(t);
-  const amount = Number(f?.student_total || t?.student_total || t?.client_total || t?.total || 0);
-  return currencyAmount(amount, info);
+  return studentChargeText(t);
 }
 
 function studentTaskRateText(t) {
-  const f = studentFinanceForTask(t?.id);
-  const info = studentTaskCurrencyInfo(t);
-  const rate = Number(f?.student_price_per_page || t?.student_price_per_page || t?.client_price_per_page || t?.price_per_page || 0);
-  return currencyAmount(rate, info) + '/page';
+  return studentChargeText(t, true) + '/page';
 }
 
 async function dbGetStudentAssignmentFinancials() {
-  const { data, error } = await _sb
+  let query = _sb
     .from('jw_student_assignment_financials')
-    .select('*')
+    .select('task_id,student_email,student_total,student_price_per_page,currency_code')
     .order('created_at', { ascending: false });
+  if (currentUser?.role === 'student') query = query.eq('student_email',currentUser.email.toLowerCase());
+  const { data, error } = await query;
   if (error) throw error;
   return data || [];
 }
@@ -22449,16 +22472,41 @@ async function dbInsertStudentAssignmentFinancial(row) {
   return data;
 }
 
-const _jwStudentOrigRefreshTasks = refreshTasks;
-refreshTasks = async function() {
-  await _jwStudentOrigRefreshTasks();
+async function loadStudentCharges() {
+  const key = jwTaskLoadUserKey();
   try {
-    _studentFinanceRows = await dbGetStudentAssignmentFinancials();
+    const rows = await jwPromiseTimeout(dbGetStudentAssignmentFinancials(), 6000, 'Student pricing');
+    if (key === jwTaskLoadUserKey()) _studentFinanceRows = rows;
   } catch (err) {
-    _studentFinanceRows = [];
-    console.warn('Student finance table not available or blocked by RLS:', err.message);
+    console.warn('Student pricing unavailable:', err.message);
   }
-};
+}
+
+function freshQuote() {
+  return studentQuote && Date.now() < studentQuote.expires;
+}
+
+function studentPriceKes(pages, quote) {
+  return Math.round(pages * quote.usdPerPage * quote.rate * 100) / 100;
+}
+
+async function requestStudentQuote() {
+  if (quoteRequest) return quoteRequest;
+  const label = document.getElementById('emp-total-label');
+  label.textContent = 'Loading USD/KES rate…';
+  quoteRequest = fetch('/api/student-rate', {signal:AbortSignal.timeout(9000)})
+    .then(async response => {
+      if (!response.ok) throw new Error();
+      const quote = await response.json();
+      if (quote.usdPerPage !== 10 || !Number.isFinite(quote.rate) || quote.rate <= 0) throw new Error();
+      studentQuote = { ...quote, expires:Date.now()+15*60*1000 };
+    }).catch(() => { studentQuote = null; })
+    .finally(() => {
+      quoteRequest = null;
+      if (currentUser?.role === 'student') empCalcTotal();
+    });
+  return quoteRequest;
+}
 
 function updateAssignmentCurrencyLabels() {
   const priceLabel = document.getElementById('emp-price-label');
@@ -22467,12 +22515,12 @@ function updateAssignmentCurrencyLabels() {
   const totalInput = document.getElementById('emp-total');
   if (!priceLabel || !totalLabel) return;
   if (currentUser?.role === 'student') {
-    const info = userCurrencyInfo();
-    priceLabel.textContent = `Student Price per Page (${info.code})`;
-    totalLabel.textContent = `Student Total Amount (${info.code})`;
-    if (priceInput) priceInput.placeholder = `${info.symbol || info.code} per page`;
-    if (totalInput) totalInput.placeholder = `${info.symbol || info.code} auto-calculated`;
+    priceLabel.textContent = 'Price per page (USD)';
+    priceInput.readOnly = true;
+    priceInput.value = '10';
+    if (!freshQuote()) requestStudentQuote();
   } else {
+    if (priceInput?.readOnly) { priceInput.readOnly = false; priceInput.value = ''; }
     priceLabel.textContent = 'Price per Page (KES)';
     totalLabel.textContent = 'Total Amount (KES)';
     if (priceInput) priceInput.placeholder = 'e.g. 300';
@@ -22494,8 +22542,13 @@ empCalcTotal = function() {
   const totalEl = document.getElementById('emp-total');
   if (!totalEl) return;
   if (currentUser?.role === 'student') {
-    const info = userCurrencyInfo();
-    totalEl.value = total > 0 ? currencyAmount(total, info) : '';
+    const label = document.getElementById('emp-total-label');
+    const ready = freshQuote();
+    label.textContent = ready ? 'Total (KES) · 1 USD = ' + studentQuote.rate + ' KES · ' + studentQuote.date
+      : quoteRequest ? 'Loading USD/KES rate…' : 'Rate unavailable · retry when posting';
+    totalEl.placeholder = 'Enter whole pages';
+    totalEl.value = ready && Number.isSafeInteger(pages) && pages > 0
+      ? currencyAmount(studentPriceKes(pages,studentQuote), JW_KES) + ' (USD ' + pages*studentQuote.usdPerPage + ')' : '';
   } else {
     totalEl.value = total > 0 ? total.toLocaleString() : '';
   }
@@ -22516,7 +22569,6 @@ function renderPlatformGuidePage() {
   const wrap = document.getElementById('platform-guide-dynamic');
   if (!wrap) return;
   if (currentUser?.role === 'student') {
-    const c = userCurrencyInfo();
     wrap.innerHTML = `
       <div class="guide-hero">
         <h1>International Student Guide</h1>
@@ -22528,14 +22580,14 @@ function renderPlatformGuidePage() {
           <ul class="guide-list">
             <li><span class="check">1</span><span>Choose <strong>Post Assignment</strong> and add the topic, academic level, number of pages, citation style, deadline, and instructions.</span></li>
             <li><span class="check">2</span><span>Upload assignment files, marking guides, screenshots, lecture notes, or other instructions before submitting the order.</span></li>
-            <li><span class="check">3</span><span>Your pricing area uses your student currency. Your current account currency is <strong>${esc(c.code)}</strong>.</span></li>
+            <li><span class="check">3</span><span>New assignments cost <strong>USD 10 per page</strong>. Your KES quote uses the displayed USD/KES reference rate and is fixed when you post.</span></li>
             <li><span class="check">4</span><span>Writers do not see what you paid per page. They only see the standard writer payout set by the platform.</span></li>
           </ul>
         </div>
         <div class="guide-card">
           <h2>Wallet & <span>Payments</span></h2>
           <ul class="guide-list">
-            <li><span class="check">1</span><span>Open <strong>Wallet</strong> to request a top-up in your own currency.</span></li>
+            <li><span class="check">1</span><span>Open <strong>Wallet</strong> to request a top-up in KES.</span></li>
             <li><span class="check">2</span><span>Because international students may not use the Kenyan Till directly, admin will message you with the best payment method for your country.</span></li>
             <li><span class="check">3</span><span>After payment, admin reviews the transaction and credits your student wallet.</span></li>
             <li><span class="check">4</span><span>Keep all payment communication inside the platform messages for safety and record keeping.</span></li>
@@ -22699,30 +22751,23 @@ renderWriterTasks = function() {
     </tr>`).join('');
 };
 
-const _jwStudentOrigRenderStudentDashboard = renderStudentDashboard;
-renderStudentDashboard = function() {
-  _jwStudentOrigRenderStudentDashboard();
-  const tbody = document.getElementById('student-dash-table');
-  if (!tbody || currentUser?.role !== 'student') return;
-  const amountCells = tbody.querySelectorAll('td.text-gold');
-  const recent = [...myTaskList()].reverse().slice(0, 6);
-  recent.forEach((t, i) => {
-    if (amountCells[i]) amountCells[i].textContent = studentTaskAmountText(t);
-  });
-};
-
 const _jwStudentOrigEmpPostTask = empPostTask;
 empPostTask = async function() {
   if (currentUser?.role !== 'student') return _jwStudentOrigEmpPostTask();
   const subject  = document.getElementById('emp-subject').value.trim();
   const words    = parseInt(document.getElementById('emp-words').value) || 0;
-  const pages    = parseInt(document.getElementById('emp-pages').value) || 0;
-  const studentPrice = parseFloat(document.getElementById('emp-price').value) || 0;
+  const pages = Number(document.getElementById('emp-pages').value);
   const deadline = document.getElementById('emp-deadline').value;
   const desc     = document.getElementById('emp-desc').value.trim();
   if (!subject) { notify('⚠️ Please enter a subject'); return; }
-  if (!pages)   { notify('⚠️ Please enter number of pages'); return; }
-  if (!studentPrice) { notify('⚠️ Please enter your student price per page.'); return; }
+  if (!Number.isSafeInteger(pages) || pages < 1) { notify('Enter a positive whole number of pages.'); return; }
+  if (!freshQuote()) {
+    await requestStudentQuote();
+    notify(freshQuote() ? 'Rate updated. Review the KES total and post again.' : 'No current USD/KES rate. Please try again later.');
+    return;
+  }
+  const quote = studentQuote;
+  const studentPrice = studentPriceKes(1,quote);
   if (!deadline) { notify('⚠️ Please set a deadline'); return; }
 
   const taskId = nextOrderNum();
@@ -22730,9 +22775,9 @@ empPostTask = async function() {
   try { instructionFiles = await storedInstructionFiles(taskId); }
   catch (err) { notify('❌ ' + (err?.message || 'Could not save instruction files')); return; }
 
-  const currency = userCurrencyInfo();
+  const currency = {code:'KES', symbol:'KSh'};
   const writerTotal = pages * JW_STANDARD_STUDENT_WRITER_RATE_KES;
-  const studentTotal = pages * studentPrice;
+  const studentTotal = studentPriceKes(pages,quote);
   const task = {
     id: taskId, subject,
     level: document.getElementById('emp-level').value,
@@ -22778,12 +22823,16 @@ empPostTask = async function() {
         writer_rate_kes: JW_STANDARD_STUDENT_WRITER_RATE_KES,
         writer_total_kes: writerTotal,
         status: 'pending_payment',
-        metadata: { pages, subject }
+        metadata: { pages, subject, usd_per_page:quote.usdPerPage, usd_kes:quote.rate, rate_date:quote.date, source:'Frankfurter' }
       });
       _studentFinanceRows.unshift(finance);
     } catch (financeErr) {
       console.warn('Student financial record not saved:', financeErr);
-      notify('⚠️ Assignment posted, but private student pricing was not saved. Run the student finance SQL.');
+      updateBadges();
+      empClearForm();
+      navigate('emp-tasks');
+      notify('Assignment ' + saved.id + ' posted. Price pending verification. Contact admin before paying. Do not repost.');
+      return;
     }
     tasks = dedupeTasks(tasks);
     empClearForm();
@@ -22817,15 +22866,20 @@ renderWalletPage = async function() {
   let rows = [];
   try { rows = (await dbGetWalletTransactionsForUser()).map(normalizeWalletTx); }
   catch (err) { wrap.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><p>Wallet table is not ready yet. Run the wallet SQL setup, then refresh.</p><p class="text-muted">${esc(err.message)}</p></div>`; return; }
-  const info = userCurrencyInfo();
-  const available = Math.max(0, walletBalance(rows, true));
-  const pendingTopups = rows.filter(tx => tx.type === 'topup' && tx.status === 'pending_review').reduce((s, tx) => s + walletTxAmount(tx), 0);
+  const info = JW_KES;
+  const kesRows = rows.filter(tx => walletCurrency(tx) === 'KES');
+  const foreignBalances = [...new Set(rows.map(walletCurrency))].filter(code => code !== 'KES').map(code => {
+    const balance = walletBalance(rows.filter(tx => walletCurrency(tx) === code),true);
+    return `<div class="admin-control-card"><strong>${code} ${balance.toLocaleString()}</strong><span>Separate balance · not converted to KES</span></div>`;
+  }).join('');
+  const available = Math.max(0, walletBalance(kesRows, true));
+  const pendingTopups = kesRows.filter(tx => tx.type === 'topup' && tx.status === 'pending_review').reduce((s, tx) => s + walletTxAmount(tx), 0);
   wrap.innerHTML = `
-    <div class="admin-control-grid" style="margin-bottom:20px;"><div class="admin-control-card"><strong>${currencyAmount(available, info)}</strong><span>Available Student Balance</span></div><div class="admin-control-card"><strong>${currencyAmount(pendingTopups, info)}</strong><span>Pending Top Ups</span></div><div class="admin-control-card"><strong>${esc(info.code)}</strong><span>Your Wallet Currency</span></div></div>
+    <div class="admin-control-grid" style="margin-bottom:20px;"><div class="admin-control-card"><strong>${currencyAmount(available, info)}</strong><span>Available KES balance</span></div><div class="admin-control-card"><strong>${currencyAmount(pendingTopups, info)}</strong><span>Pending KES top-ups</span></div><div class="admin-control-card"><strong>${esc(info.code)}</strong><span>New top-up currency</span></div>${foreignBalances}</div>
     <div class="wallet-action-grid" style="grid-template-columns:1fr;">
       <div class="card"><div style="font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:700;margin-bottom:8px;">Request Student Wallet Top Up</div><p class="text-muted" style="margin-bottom:14px;">Enter the amount you want to load. Admin will message you with the most suitable payment channel for your country, because international students may not be able to use the Kenyan Till directly.</p><div class="form-group"><label class="form-label">Amount (${esc(info.code)})</label><input class="form-input" id="wallet-topup-amount" type="number" min="1" placeholder="${esc(info.symbol || info.code)}"></div><div class="form-group"><label class="form-label">Payment Note / Preferred Channel</label><input class="form-input" id="wallet-topup-code" placeholder="e.g. Wise, bank transfer, PayPal, card, family in Kenya"></div><button class="btn btn-primary btn-full" onclick="walletSubmitTopup()">Request Top Up Guidance</button></div>
     </div>
-    <div class="card" style="padding:0;overflow:hidden;"><div style="padding:18px 22px;border-bottom:1px solid var(--border);font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:700;">Wallet History</div>${rows.length ? `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;min-width:820px;"><thead><tr style="background:var(--ink);"><th style="padding:12px 14px;text-align:left;color:#d9b56b;font-size:11px;text-transform:uppercase;">Type</th><th style="padding:12px 14px;text-align:right;color:#d9b56b;font-size:11px;text-transform:uppercase;">Amount</th><th style="padding:12px 14px;text-align:left;color:#d9b56b;font-size:11px;text-transform:uppercase;">Reference</th><th style="padding:12px 14px;text-align:left;color:#d9b56b;font-size:11px;text-transform:uppercase;">Status</th><th style="padding:12px 14px;text-align:left;color:#d9b56b;font-size:11px;text-transform:uppercase;">Date</th></tr></thead><tbody>${rows.map(tx => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:12px 14px;font-weight:700;">${esc(walletTypeLabel(tx.type))}</td><td style="padding:12px 14px;text-align:right;font-weight:700;">${currencyAmount(walletTxAmount(tx), info)}</td><td style="padding:12px 14px;font-size:12px;">${esc(walletReference(tx))}</td><td style="padding:12px 14px;">${walletStatusBadge(tx.status)}</td><td style="padding:12px 14px;font-size:12px;color:var(--muted);">${tx.created_at ? fmtDate(tx.created_at) : '—'}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty-state"><div class="empty-icon">💳</div><p>No wallet transactions yet.</p></div>`}</div>`;
+    <div class="card" style="padding:0;overflow:hidden;"><div style="padding:18px 22px;border-bottom:1px solid var(--border);font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:700;">Wallet History</div>${rows.length ? `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;min-width:820px;"><thead><tr style="background:var(--ink);"><th style="padding:12px 14px;text-align:left;color:#d9b56b;font-size:11px;text-transform:uppercase;">Type</th><th style="padding:12px 14px;text-align:right;color:#d9b56b;font-size:11px;text-transform:uppercase;">Amount</th><th style="padding:12px 14px;text-align:left;color:#d9b56b;font-size:11px;text-transform:uppercase;">Reference</th><th style="padding:12px 14px;text-align:left;color:#d9b56b;font-size:11px;text-transform:uppercase;">Status</th><th style="padding:12px 14px;text-align:left;color:#d9b56b;font-size:11px;text-transform:uppercase;">Date</th></tr></thead><tbody>${rows.map(tx => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:12px 14px;font-weight:700;">${esc(walletTypeLabel(tx.type))}</td><td style="padding:12px 14px;text-align:right;font-weight:700;">${walletAmountText(tx)}</td><td style="padding:12px 14px;font-size:12px;">${esc(walletReference(tx))}</td><td style="padding:12px 14px;">${walletStatusBadge(tx.status)}</td><td style="padding:12px 14px;font-size:12px;color:var(--muted);">${tx.created_at ? fmtDate(tx.created_at) : '—'}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty-state"><div class="empty-icon">💳</div><p>No wallet transactions yet.</p></div>`}</div>`;
 };
 
 const _jwStudentOrigWalletSubmitTopup = walletSubmitTopup;
@@ -22834,7 +22888,7 @@ walletSubmitTopup = async function() {
   const amount = Math.round(Number(document.getElementById('wallet-topup-amount')?.value || 0));
   const note = String(document.getElementById('wallet-topup-code')?.value || '').trim();
   if (!amount || amount < 1) { notify('⚠️ Enter a valid top-up amount'); return; }
-  const info = userCurrencyInfo();
+  const info = JW_KES;
   await dbInsertWalletTransaction({ tx_ref: walletTxId(), user_email: currentUser.email.toLowerCase(), type: 'topup', amount, status: 'pending_review', code: '', till: '', note: note || 'Student top-up request', metadata: { currency_code: info.code, currency_symbol: info.symbol, country: normalizeProfile(currentUser.profile).country || '', student_topup: true } });
   notify('✅ Top-up request submitted. Admin will message you with the best payment channel for your country.');
   renderWalletPage();
@@ -22878,17 +22932,11 @@ function adminStudentOrders() {
 }
 
 function adminStudentOrderAmount(t) {
-  try { return studentTaskAmountText(t); } catch {}
-  const amount = Number(t?.student_total || t?.client_total || t?.total || 0);
-  const code = t?.student_currency_code || t?.currency_code || 'USD';
-  return `${code} ${amount.toLocaleString()}`;
+  return studentTaskAmountText(t);
 }
 
 function adminStudentOrderRate(t) {
-  try { return studentTaskRateText(t); } catch {}
-  const amount = Number(t?.student_price_per_page || t?.client_price_per_page || t?.price_per_page || 0);
-  const code = t?.student_currency_code || t?.currency_code || 'USD';
-  return `${code} ${amount.toLocaleString()}/page`;
+  return studentTaskRateText(t);
 }
 
 function renderAdminStudentOrdersPage() {
@@ -22903,10 +22951,6 @@ function renderAdminStudentOrdersPage() {
     wrap.innerHTML = `<div class="empty-state"><div class="empty-icon">🎓</div><p>No international student orders yet.</p></div>`;
     return;
   }
-  const totalPrivate = list.reduce((sum, t) => {
-    const f = typeof studentFinanceForTask === 'function' ? studentFinanceForTask(t.id) : null;
-    return sum + Number(f?.student_total || t.student_total || t.client_total || t.total || 0);
-  }, 0);
   const assigned = list.filter(t => t.taken_by).length;
   const paid = list.filter(t => t.payment === 'paid').length;
 
@@ -28506,6 +28550,7 @@ function returnFromTaskDetails(event) {
 
 function taskVisibleAmountText(t) {
   if (!t) return '—';
+  if (currentUser?.role === 'student') return studentTaskAmountText(t);
   try {
     if (currentUser?.role === 'writer' && typeof isStudentOrder === 'function' && isStudentOrder(t)) {
       return 'KES ' + (Number(t.pages || 0) * 300).toLocaleString();
@@ -29471,7 +29516,7 @@ function findTask(id){
 }
 function idFromText(text){var m=String(text||'').match(/JW-[A-Z0-9][A-Z0-9\-]{3,}/ig)||[];for(var i=0;i<m.length;i++){if(findTask(m[i]))return m[i]}return m[0]||''}
 window.extractTaskIdFromClickedElement=function(el){if(!el)return'';var vals=[el.getAttribute&&el.getAttribute('data-task-id'),el.getAttribute&&el.getAttribute('data-order-id'),el.dataset&&el.dataset.taskId,el.dataset&&el.dataset.orderId].filter(Boolean);for(var i=0;i<vals.length;i++){var id=String(vals[i]).trim();if(id&&(findTask(id)||/^JW-/i.test(id)))return id}var direct=idFromText(el.textContent||'');if(direct)return direct;var f=el.querySelector&&el.querySelector('.order-link,.order-card-id,.bid-task-id,.task-card-id,[data-task-id],[data-order-id]');if(f){var a=(f.getAttribute&& (f.getAttribute('data-task-id')||f.getAttribute('data-order-id'))) || '';if(a)return a;return idFromText(f.textContent||'')}return''};
-function amountText(t){try{if(currentUser&&currentUser.role==='writer'&&typeof isStudentOrder==='function'&&isStudentOrder(t))return'KES '+(Number(t.pages||0)*300).toLocaleString();if(currentUser&&currentUser.role==='writer'&&typeof writerPayoutText==='function')return writerPayoutText(t)}catch(e){}return'KES '+Number(t.total||0).toLocaleString()}
+function amountText(t){return taskVisibleAmountText(t)}
 window.taskDetailActionsHtml=function(t){
   var a=[];
   a.push('<button class="btn btn-outline" onclick="return returnFromTaskDetails(event)">← Back</button>');
@@ -34128,7 +34173,7 @@ function jwReviewPanelHtml(task) {
     <div class="jw-review-actions">
       ${paid || isAdmin
         ? `<button class="btn btn-primary" onclick="jwOpenReviewAction('${escJS(task.id)}','complete')">Approve &amp; Complete</button>`
-        : `<button class="btn btn-primary" onclick="navigate('emp-payment')">Confirm Payment First</button>`}
+        : `<button class="btn btn-primary" onclick="empMarkPaid('${escJS(task.id)}')">Confirm Payment First</button>`}
       <button class="btn btn-outline" onclick="jwOpenReviewAction('${escJS(task.id)}','revision')">Request Revision</button>
       <button class="btn btn-warn" onclick="openDisputeModal('${escJS(task.id)}')">Open Dispute</button>
     </div>
@@ -34501,6 +34546,12 @@ async function jwRunTaskSummaryQuery(builder, label) {
 }
 
 async function jwLoadTaskSummaries() {
+  if (currentUser?.role !== 'student' && !isJwAdmin()) return jwLoadTaskRows();
+  const [rows] = await Promise.all([jwLoadTaskRows(), loadStudentCharges()]);
+  return rows;
+}
+
+async function jwLoadTaskRows() {
   if (!currentUser) return [];
   const email = String(currentUser.email || '').trim().toLowerCase();
   const role = String(currentUser.role || '').toLowerCase();
@@ -35559,7 +35610,7 @@ function jwAdminQueueItemHtml(item) {
     return `<div class="jw-admin-audit-item">
       <div class="jw-admin-audit-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></div>
       <div class="jw-admin-audit-copy">
-        <strong>${esc(walletTypeLabel(tx.type))} · ${esc(jwAdminFormatMoney(walletTxAmount(tx)))}</strong>
+        <strong>${esc(walletTypeLabel(tx.type))} · ${esc(walletAmountText(tx))}</strong>
         <p>${esc(tx.user_email)} · ${esc(walletReference(tx))}</p>
         <button class="btn btn-primary btn-sm" type="button" onclick="openAdminWalletReview('${escJS(tx.id)}','approved')">Review request</button>
       </div>
@@ -35730,7 +35781,7 @@ renderAdminWalletRequests = async function(targetId = 'admin-wallet-requests') {
           return `<tr style="border-bottom:1px solid var(--border);">
             <td style="padding:13px 14px;font-size:12px;"><strong>${esc(user.name || tx.user_email)}</strong><div style="color:var(--muted);">${esc(tx.user_email)}</div></td>
             <td style="padding:13px 14px;"><span class="jw-wallet-type-chip"><i class="bi bi-wallet2" aria-hidden="true"></i>${esc(walletTypeLabel(tx.type))}</span></td>
-            <td style="padding:13px 14px;text-align:right;font-weight:800;">${esc(jwAdminFormatMoney(walletTxAmount(tx)))}</td>
+            <td style="padding:13px 14px;text-align:right;font-weight:800;">${esc(walletAmountText(tx))}</td>
             <td style="padding:13px 14px;font-size:12px;max-width:230px;overflow-wrap:anywhere;">${esc(walletReference(tx))}</td>
             <td style="padding:13px 14px;font-size:11px;color:var(--muted);">${esc(jwAdminFormatDate(tx.created_at))}</td>
             <td style="padding:13px 14px;"><div class="jw-admin-review-btns">
@@ -35777,7 +35828,7 @@ async function openAdminWalletReview(txId, decision) {
     context.innerHTML = `
       <div class="jw-admin-review-detail"><small>Account</small><strong>${esc(tx.user_email)}</strong></div>
       <div class="jw-admin-review-detail"><small>Request type</small><strong>${esc(walletTypeLabel(tx.type))}</strong></div>
-      <div class="jw-admin-review-detail"><small>Amount</small><strong>${esc(jwAdminFormatMoney(walletTxAmount(tx)))}</strong></div>
+      <div class="jw-admin-review-detail"><small>Amount</small><strong>${esc(walletAmountText(tx))}</strong></div>
       <div class="jw-admin-review-detail"><small>Approved balance</small><strong>${esc(jwAdminFormatMoney(available))}</strong></div>
       <div class="jw-admin-review-detail"><small>Reference / destination</small><strong>${esc(walletReference(tx))}</strong></div>
       <div class="jw-admin-review-detail"><small>Submitted</small><strong>${esc(jwAdminFormatDate(tx.created_at))}</strong></div>`;
