@@ -14776,6 +14776,28 @@ body.dark-mode .jw-live-indicator {
 <script>
 // Session restoration can navigate to an operations page synchronously.
 // Keep shared helpers available to classic scripts before init runs.
+function jwMergeTaskDetailRecord(previous, incoming) {
+  const prior = previous || {};
+  const next = incoming || {};
+  if (prior.id && next.id && String(prior.id).toLowerCase() !== String(next.id).toLowerCase()) return { ...next };
+  const merged = { ...prior, ...next };
+  const fileKeys = ['instruction_files', 'submitted_files'];
+  const hasFiles = value => Array.isArray(value) ? value.length > 0 :
+    typeof value === 'string' && !['', '[]', 'null'].includes(value.trim());
+  const incomingIsSummary = next._jwSummaryOnly !== false;
+  const priorIsFull = prior._jwSummaryOnly === false || fileKeys.some(key => hasFiles(prior[key]));
+
+  // Background lists omit both file columns. Keep the actual payload for
+  // Open and Download, but respect removals from authoritative full rows.
+  if (incomingIsSummary && priorIsFull) {
+    for (const key of fileKeys) {
+      if (hasFiles(prior[key]) && !hasFiles(next[key])) merged[key] = prior[key];
+    }
+    merged._jwSummaryOnly = false;
+  }
+  return merged;
+}
+
 function jwPromiseTimeout(promise, ms, label = 'Request') {
   let timer;
   return Promise.race([
@@ -14986,7 +15008,9 @@ async function dbInsertTaskSafe(task) {
 function upsertLocalTask(row, atStart = true) {
   if (!row || !row.id) return;
   const idx = tasks.findIndex(t => t.id === row.id);
-  if (idx !== -1) tasks[idx] = { ...tasks[idx], ...row };
+  if (idx !== -1) tasks[idx] = row._jwSummaryOnly === true
+    ? jwMergeTaskDetailRecord(tasks[idx],row)
+    : { ...tasks[idx], ...row };
   else atStart ? tasks.unshift(row) : tasks.push(row);
 }
 
@@ -26555,38 +26579,6 @@ document.addEventListener('click', function(e) {
 let _activeTaskDetailId = '';
 let _jwModuleTaskDetailSnapshot = null;
 
-function jwMergeTaskDetailRecord(previous, incoming) {
-  const prior = previous && typeof previous === 'object' ? previous : {};
-  const next = incoming && typeof incoming === 'object' ? incoming : {};
-  const merged = { ...prior, ...next };
-  const protectedPayloadKeys = ['submitted_files', 'instruction_files'];
-  const incomingIsSummary = next._jwSummaryOnly !== false;
-  const priorHasProtectedPayload = protectedPayloadKeys.some(key => {
-    const value = prior[key];
-    return Array.isArray(value) ? value.length > 0 : !!value;
-  });
-  const priorIsFull = prior._jwSummaryOnly === false || priorHasProtectedPayload;
-
-  // Summary queries intentionally omit large file payloads. Never allow those
-  // placeholder empty arrays to erase files already loaded for an open task.
-  if (incomingIsSummary && priorIsFull) {
-    protectedPayloadKeys.forEach(key => {
-      const priorValue = prior[key];
-      const nextValue = next[key];
-      const priorHasPayload = Array.isArray(priorValue) ? priorValue.length > 0 : !!priorValue;
-      const nextIsPlaceholder = nextValue == null || nextValue === '' || (Array.isArray(nextValue) && nextValue.length === 0);
-      if (priorHasPayload && nextIsPlaceholder) merged[key] = priorValue;
-    });
-    merged._jwSummaryOnly = false;
-  }
-
-  Object.keys(prior).forEach(key => {
-    if ((merged[key] === undefined || merged[key] === null || merged[key] === '') && prior[key] !== undefined && prior[key] !== null && prior[key] !== '') {
-      merged[key] = prior[key];
-    }
-  });
-  return merged;
-}
 
 function jwRememberModuleTaskDetail(task) {
   if (!task?.id) return null;
@@ -33830,6 +33822,7 @@ async function jwOpenInstructionMaterial(taskId, index) {
 }
 
 renderInstructionFiles = function(task) {
+  if (!jwCanAccessInstructionMaterials(task)) return '';
   const files = parseInstructionFiles(task.instruction_files);
   const link = String(task.instruction_link || '').trim();
   if (!files.length && !link) return '';
@@ -34053,17 +34046,14 @@ function jwMergeTaskCachePreservingActive(rows) {
 
 function jwMergeTaskSummariesWithLoadedRows(rows) {
   const loaded = new Map((Array.isArray(tasks) ? tasks : [])
-    .filter(task => task && task._jwSummaryOnly === false)
+    .filter(task => task && (task._jwSummaryOnly === false ||
+      task.instruction_files?.length || task.submitted_files?.length))
     .map(task => [String(task.id), task]));
 
   return (rows || []).map(row => {
     const full = loaded.get(String(row.id));
     if (full) {
-      const merged = typeof jwMergeTaskDetailRecord === 'function'
-        ? jwMergeTaskDetailRecord(full, { ...row, _jwSummaryOnly:true })
-        : { ...full, ...row };
-      merged._jwSummaryOnly = false;
-      return merged;
+      return jwMergeTaskDetailRecord(full, { ...row, _jwSummaryOnly:true });
     }
     return { ...row, submitted_files:[], instruction_files:[], _jwSummaryOnly:true };
   });
@@ -34169,10 +34159,13 @@ async function jwEnsureFullTaskLoaded(taskId) {
   if (!id || typeof _sb === 'undefined') return null;
   const current = typeof getTaskById === 'function' ? getTaskById(id) : null;
   if (current && current._jwSummaryOnly === false) return current;
-  if (_jwFullTaskLoads.has(id)) return _jwFullTaskLoads.get(id);
+  const owner = jwTaskLoadUserKey();
+  const loadKey = JSON.stringify([owner,id]);
+  if (_jwFullTaskLoads.has(loadKey)) return _jwFullTaskLoads.get(loadKey);
 
   const request = _sb.from('jw_tasks').select('*').eq('id', id).maybeSingle()
     .then(({ data, error }) => {
+      if (owner !== jwTaskLoadUserKey()) return null;
       if (error) throw error;
       if (!data) return current;
       const full = { ...data, _jwSummaryOnly:false };
@@ -34180,9 +34173,9 @@ async function jwEnsureFullTaskLoaded(taskId) {
       jwRememberActiveTaskSnapshot(full);
       return full;
     })
-    .finally(() => _jwFullTaskLoads.delete(id));
+    .finally(() => _jwFullTaskLoads.delete(loadKey));
 
-  _jwFullTaskLoads.set(id, request);
+  _jwFullTaskLoads.set(loadKey, request);
   return request;
 }
 
