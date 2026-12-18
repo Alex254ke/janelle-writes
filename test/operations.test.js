@@ -71,5 +71,18 @@ test('mail uses queued address, ignores request recipient and sends once',async 
   });
   const run=()=>email.fetch(new Request('https://example.com',{method:'POST',body:JSON.stringify({id:event.id,to:'other@example.org'})}));
   assert.equal((await run()).status,200);assert.equal((await run()).status,409);assert.equal(sent,1);
-  assert.match(notice({...event,kind:'submitted'},task).text,/#emp-tasks/);
+  assert.match(notice({...event,kind:'submitted'},task).text,/#task=A/);
+});
+test('order updates have a single first-party link, readable fallback and escaped fields',()=>{
+  for(const kind of ['assigned','submitted']){
+    const msg=notice({kind,recipient:'test@example.org'},{id:'JW-123',subject:'<img src=x> & https://example.org',pages:3,deadline:'2026-12-25T16:00'});
+    assert.equal(msg.html.match(/<a /g).length,1);
+    assert.match(msg.html,/&lt;img src=x&gt; &amp;/);
+    assert.doesNotMatch(msg.html,/<img|example\.org/);
+    for(const part of [msg.text,msg.html]){
+      assert.ok(part.includes('https://www.janellewrites.it.com/#task=JW-123'));
+      assert.ok(part.includes(kind==='assigned'?'View assignment':'Review submission'));
+      assert.ok(part.includes('2026-12-25 16:00'));
+    }
+  }
 });

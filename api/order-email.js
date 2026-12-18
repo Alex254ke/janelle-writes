@@ -1,20 +1,36 @@
 import {rest,eq,json} from '../lib/payments.js';
 
+const clean=value=>String(value??'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,' ').trim().slice(0,180)||'Not specified';
+const escape=value=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
 export function notice(event,t){
   const assigned=event.kind==='assigned';
-  const clean=value=>String(value||'—').replace(/[\r\n]+/g,' ').slice(0,180);
+  const id=clean(t.id);
+  const url='https://www.janellewrites.it.com/#task='+encodeURIComponent(id);
+  const title=assigned?'A new order is yours':'Your work is ready to review';
+  const action=assigned?'View assignment':'Review submission';
+  const intro=assigned?'You’ve been assigned this order. Check the instructions, files and deadline before you start.':'Your writer submitted work for this order. You can now review the submission, request changes or approve it.';
+  const footer=assigned?'You received this update because you’re the assigned writer.':'You received this update because you placed this order.';
+  // Never turn a customer-provided topic into a link in a transactional email.
+  const topic=clean(t.subject).replace(/\S*(?:https?:|www\.|@|\.[a-z]{2,}\b)\S*/gi,'[see order]');
+  const rows=[['Order',id],['Subject',topic],['Pages',clean(t.pages)],['Deadline',clean(t.deadline).replace(/(\d)T(\d)/,'$1 $2')]];
+  const summary=rows.map(([key,value])=>`<tr><td style="padding:8px 10px;color:#42616a;vertical-align:top;font-size:14px">${key}</td><td style="padding:8px 10px;font-weight:bold;overflow-wrap:anywhere;word-break:break-word;color:#16343e">${escape(value)}</td></tr>`).join('');
   return {
     from:'Janelle Writes <orders@mail.janellewrites.it.com>',
     to:[event.recipient],
-    subject:(assigned?'Order assigned: ':'Work submitted: ')+clean(t.id),
-    text:[
-      assigned?'You have been assigned a new order.':'Your writer has submitted work for review.',
-      '', 'Order: '+clean(t.id),'Subject: '+clean(t.subject),'Pages: '+clean(t.pages),
-      'Deadline: '+clean(t.deadline),'Event time: '+event.created_at,'',
-      assigned?'Open your tasks to check instructions and files before starting.':'Open your order to check the submitted files, request changes or approve the work.',
-      'https://www.janellewrites.it.com/#'+(assigned?'writer-tasks':'emp-tasks'),
-      '', 'Keep files, messages and payments inside Janelle Writes.'
-    ].join('\n')
+    subject:(assigned?'Order assigned: ':'Work submitted: ')+id,
+    text:['Janelle Writes',title,'',intro,'',...rows.map(r=>r.join(': ')),'',action+': '+url,'',footer].join('\n'),
+    html:`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head>
+<body style="margin:0;background:#edf6f4;color:#16343e;font:16px/1.55 Arial,sans-serif">
+<div style="padding:26px 12px"><div style="max-width:550px;margin:auto;background:white;border:1px solid #c7dfdb;border-radius:18px;overflow:hidden">
+<div style="background:#102c37;border-bottom:4px solid #269e90;padding:22px 26px;font:bold 27px Georgia,serif;color:white">Janelle <i style="color:#77dfce">Writes!</i></div>
+<div style="padding:26px"><div style="font:bold 11px Arial;letter-spacing:1.6px;color:#106c60">${assigned?'NEW ASSIGNMENT':'SUBMISSION RECEIVED'}</div>
+<h1 style="font:bold 28px/1.2 Georgia,serif;color:#102c37;margin:12px 0 16px">${title}</h1>
+<p style="margin:0 0 20px">${intro}</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eff8f6;border:1px solid #d5eae5;border-radius:12px;padding:7px;font:15px/1.4 Arial,sans-serif">${summary}</table>
+<p style="margin:22px 0 0"><a href="${escape(url)}" style="display:inline-block;background:#106c60;color:white;font-weight:bold;text-decoration:none;padding:13px 21px;border-radius:10px">${action}</a></p></div>
+<div style="padding:16px 26px;background:#f5faf9;border-top:1px solid #dbeae7;color:#42616a;font-size:13px">${footer} Keep files and messages in your Janelle Writes workspace.</div>
+</div></div></body></html>`
   };
 }
 export default {async fetch(req){
