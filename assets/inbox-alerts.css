@@ -1,0 +1,55 @@
+/* The inbox and its navigation use the same 820px breakpoint. */
+#jw-notification-panel.open {display:flex;flex-direction:column;max-height:min(680px,calc(100dvh - 100px));overflow:auto;overscroll-behavior:contain}
+#jw-notification-panel .jw-notification-list{min-height:95px;flex:1 1 auto;overflow:auto}
+#jw-notification-panel .jw-notification-head{flex-wrap:wrap;gap:8px}
+#jw-notification-panel .jw-notification-item{overflow-wrap:anywhere}
+#jw-chat-unread{max-height:142px;flex:none;overflow:auto}
+.jw-sounds,#jw-chat-unread button{font:600 13px/1.5 'DM Sans',sans-serif;color:#124e4a;background:#eff9f7;border:0;border-bottom:1px solid #d6ebe8;padding:11px 16px;text-align:left;width:100%}
+.jw-sounds summary,#jw-chat-unread button{cursor:pointer}
+.jw-sounds>div{display:flex;align-items:center;gap:5px;margin-top:10px;flex-wrap:wrap}
+.jw-sounds :is(select,button){min-width:0;background:white;color:#124e4a;font:inherit;padding:7px;border:1px solid #a7cec9;border-radius:9px;max-width:100%;cursor:pointer}
+.jw-sounds select{flex:1 1 110px}
+.jw-sounds button:disabled{opacity:.5}
+#jw-chat-unread button{background:#fff;border-left:4px solid #199083;overflow-wrap:anywhere}
+body.dark-mode :is(.jw-sounds,#jw-chat-unread button,.jw-sounds select,.jw-sounds button,#jw-notification-panel){background:#142b36;color:#dff8f5;border-color:#325863}
+body.dark-mode #jw-notification-panel :is(.jw-notification-title,.jw-notification-item-title,.jw-notification-item-text,.jw-notification-time,.jw-notification-empty){color:#dcf2f0}
+body.dark-mode #jw-notification-panel .jw-notification-item.unread{background:#193e48}
+#app-shell :is(#page-messages,#page-admin-student-messages,#page-message-room) :is(.message-shell,.message-sidebar,.message-panel,.message-thread,.message-room-thread,.message-room-shell,.message-room-body,.message-room-composer,.message-composer,.jw-message-panel-head,.message-bubble,.message-conversation-card,.message-conversation-card>div){min-width:0;max-width:100%}
+#app-shell :is(.message-text,.message-meta,.message-bubble,.jw-message-panel-head,.message-room-sub,.message-conversation-card,.jw-room-fact){overflow-wrap:anywhere;white-space:normal}
+#app-shell .message-bubble .message-text{white-space:pre-wrap;word-break:normal;line-height:1.55;font-size:15px}
+#app-shell :is(.message-composer,.message-room-composer){flex-direction:row;flex-wrap:wrap;align-items:center}
+#app-shell :is(.message-composer,.message-room-composer) textarea{min-width:0;width:auto;flex:1 1 125px;font-size:16px;max-height:140px;line-height:1.4}
+#app-shell :is(.message-composer,.message-room-composer) button{width:auto;min-height:44px;min-width:44px;flex:none}
+#app-shell .message-composer select{flex-basis:100%;max-width:none!important}
+#app-shell .jw-message-panel-head{flex-wrap:wrap;gap:8px}
+#app-shell :is(.message-conversation-card,.jw-message-panel-head)>div{min-width:0}
+@media(min-width:821px){
+  #app-shell :is(#page-messages,#page-admin-student-messages) .message-shell{display:grid!important;grid-template-columns:clamp(230px,24vw,310px) minmax(0,1fr);min-height:0}
+  #app-shell :is(#page-messages,#page-admin-student-messages) .message-panel{display:flex!important;flex-direction:column}
+  #app-shell .message-shell .jw-message-context-rail{display:none}
+  #app-shell .message-shell .message-thread{min-height:220px;max-height:clamp(250px,47dvh,650px);overflow:auto}
+  #app-shell .message-conversation-list{max-height:clamp(300px,60dvh,760px);overflow:auto}
+}
+@media(min-width:1340px){
+  #app-shell :is(#page-messages,#page-admin-student-messages) .message-shell{grid-template-columns:minmax(250px,29%) minmax(0,1fr) minmax(220px,25%)}
+  #app-shell .message-shell .jw-message-context-rail{display:block}
+}
+@media(max-width:820px){
+  #app-shell :is(#page-messages,#page-admin-student-messages) .message-shell{display:block!important;min-height:0}
+  #app-shell #page-messages .message-panel,#app-shell #page-admin-student-messages:not(.jw-admin-mobile-chat-open) .message-panel,#app-shell .message-shell .jw-message-context-rail{display:none!important}
+  #app-shell #page-admin-student-messages.jw-admin-mobile-chat-open .message-sidebar{display:none!important}
+  #app-shell #page-admin-student-messages.jw-admin-mobile-chat-open .message-panel{display:flex!important;flex-direction:column}
+  #app-shell #page-admin-student-messages.jw-admin-mobile-chat-open .jw-admin-chat-back{display:inline-flex}
+  #app-shell .message-room-head{grid-template-columns:40px 38px minmax(0,1fr) 40px;gap:6px;padding:10px 8px}
+  #app-shell .jw-room-contact-copy .message-room-sub{font-size:12px;line-height:1.45}
+  #app-shell .message-room-summary{display:none}
+  #app-shell .message-room-thread{min-height:150px;max-height:clamp(170px,calc(100dvh - 370px),650px);overflow-y:auto;overscroll-behavior:contain}
+  #app-shell .message-room-composer{position:static;margin:0;display:flex!important;gap:6px}
+  #app-shell .message-room-composer button span{display:none}
+  #app-shell .message-room-composer button i{display:inline-block}
+  #app-shell .message-room-composer button{padding:8px}
+  #app-shell .message-room-body{padding:8px}
+  #app-shell .message-room-thread .message-bubble{max-width:94%}
+  #app-shell .jw-message-search input{font-size:16px}
+  #jw-notification-panel.open{left:10px;right:10px;width:auto;top:60px;max-height:calc(100dvh - 155px)}
+}

@@ -14771,6 +14771,8 @@ body.dark-mode .jw-live-indicator {
 
 <link rel="stylesheet" href="/assets/operations.css">
 <script src="/assets/operations.js?v=2"></script>
+<link rel="stylesheet" href="/assets/inbox-alerts.css">
+<script src="/assets/inbox-alerts.js"></script>
 <script>
 // Session restoration can navigate to an operations page synchronously.
 // Keep shared helpers available to classic scripts before init runs.
@@ -18656,104 +18658,7 @@ async function previewSubmittedFile(taskId, index) {
   }
 }
 
-let _audioCtx = null;
-function playSound(type = 'default') {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    _audioCtx = _audioCtx || new Ctx();
-    if (_audioCtx.state === 'suspended') _audioCtx.resume();
-
-    const soundMap = {
-      // Chat-style: two quick soft pops
-      message: {
-        wave: 'sine',
-        volume: 0.075,
-        notes: [
-          { freq: 540, start: 0.00, dur: 0.075 },
-          { freq: 760, start: 0.085, dur: 0.085 }
-        ]
-      },
-
-      // General notification/order/reminder: clear three-note chime
-      notification: {
-        wave: 'triangle',
-        volume: 0.07,
-        notes: [
-          { freq: 660, start: 0.00, dur: 0.10 },
-          { freq: 880, start: 0.12, dur: 0.10 },
-          { freq: 1046, start: 0.24, dur: 0.13 }
-        ]
-      },
-
-      // Login: rising welcome sound
-      login: {
-        wave: 'sine',
-        volume: 0.08,
-        notes: [
-          { freq: 392, start: 0.00, dur: 0.10 },
-          { freq: 523, start: 0.11, dur: 0.10 },
-          { freq: 659, start: 0.22, dur: 0.16 }
-        ]
-      },
-
-      // File upload/submission: quick upload success sparkle
-      upload: {
-        wave: 'triangle',
-        volume: 0.075,
-        notes: [
-          { freq: 784, start: 0.00, dur: 0.075 },
-          { freq: 988, start: 0.075, dur: 0.075 },
-          { freq: 1319, start: 0.15, dur: 0.12 }
-        ]
-      },
-
-      // Task submitted: slightly fuller success version
-      submit: {
-        wave: 'triangle',
-        volume: 0.08,
-        notes: [
-          { freq: 523, start: 0.00, dur: 0.09 },
-          { freq: 659, start: 0.10, dur: 0.09 },
-          { freq: 880, start: 0.20, dur: 0.16 }
-        ]
-      },
-
-      // Keep old aliases working
-      order: null,
-      reminder: null,
-      default: {
-        wave: 'sine',
-        volume: 0.06,
-        notes: [{ freq: 520, start: 0.00, dur: 0.12 }]
-      }
-    };
-
-    soundMap.order = soundMap.notification;
-    soundMap.reminder = soundMap.notification;
-
-    const pattern = soundMap[type] || soundMap.default;
-    const now = _audioCtx.currentTime;
-
-    pattern.notes.forEach(note => {
-      const osc = _audioCtx.createOscillator();
-      const gain = _audioCtx.createGain();
-
-      osc.type = pattern.wave || 'sine';
-      osc.frequency.setValueAtTime(note.freq, now + note.start);
-
-      const attack = 0.015;
-      const release = Math.max(0.03, note.dur - attack);
-      gain.gain.setValueAtTime(0.0001, now + note.start);
-      gain.gain.exponentialRampToValueAtTime(pattern.volume || 0.07, now + note.start + attack);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + attack + release);
-
-      osc.connect(gain).connect(_audioCtx.destination);
-      osc.start(now + note.start);
-      osc.stop(now + note.start + note.dur + 0.035);
-    });
-  } catch (err) { /* browsers can block sound before first interaction */ }
-}
+function playSound(type='general'){ jwAlerts.play(type); }
 
 let notifTimer;
 let _notificationAction = null;
@@ -18786,9 +18691,11 @@ function notify(msg, soundType = 'default', options = {}) {
     msgEl.textContent = cleanMessage;
   }
   el.classList.add('show');
-  if (soundType) playSound(soundType);
+  if (soundType) playSound(soundType==='default'
+    ? (status==='error'||status==='warning'?status:jwAlerts.kind(status,cleanMessage))
+    : soundType);
   clearTimeout(notifTimer);
-  notifTimer = setTimeout(() => el.classList.remove('show'), 3500);
+  notifTimer = setTimeout(() => el.classList.remove('show'), options.duration || 3500);
 }
 
 document.getElementById('notification')?.addEventListener('click', () => {
@@ -20528,16 +20435,17 @@ async function saveProfile() {
 // ══════════════════════════════════════════════════════
 let _preselectMessageTaskId = null;
 
-function localMsgKey(taskId) { return 'jw_messages_' + taskId; }
+function localMsgKey(taskId) { return 'jw_messages_' + String(currentUser?.email||'').toLowerCase() + ':' + taskId; }
 function getLocalMessages(taskId) {
   try { return JSON.parse(localStorage.getItem(localMsgKey(taskId))) || []; } catch { return []; }
 }
 function saveLocalMessages(taskId, messages) {
-  localStorage.setItem(localMsgKey(taskId), JSON.stringify(messages || []));
+  try { localStorage.setItem(localMsgKey(taskId), JSON.stringify(messages || [])); }
+  catch { /* Storage quotas must not block delivery or server read receipts. */ }
 }
 function getTaskMessages(t) {
-  const dbMessages = safeParseJSON(t?.messages, []);
-  return dbMessages.length ? dbMessages : getLocalMessages(t?.id);
+  const dbMessages = safeParseJSON(t?.messages, null);
+  return Array.isArray(dbMessages) ? dbMessages : getLocalMessages(t?.id);
 }
 function setTaskMessages(t, messages) {
   t.messages = messages;
@@ -20608,7 +20516,7 @@ function messageableTasks() {
   if (!currentUser) return [];
   if (currentUser.role === 'employer') return myTaskList().filter(t => t.taken_by);
   if (currentUser.role === 'student') return myTaskList();
-  return tasks.filter(t => t.taken_by === currentUser.email);
+  return tasks.filter(t => sameEmail(t.taken_by,currentUser.email));
 }
 
 function getReadByList(m) {
@@ -20617,8 +20525,8 @@ function getReadByList(m) {
 function unreadMessagesForTask(t) {
   if (!currentUser || !t) return 0;
   return visibleMessagesForCurrentUser(t).filter(m => {
-    if (!m || m.sender_email === currentUser.email) return false;
-    return !getReadByList(m).includes(currentUser.email);
+    if (!m || sameEmail(m.sender_email,currentUser.email)) return false;
+    return !getReadByList(m).some(email=>sameEmail(email,currentUser.email));
   }).length;
 }
 function totalUnreadMessages() {
@@ -20636,20 +20544,21 @@ function messageOptionLabel(t) {
   return `${t.id} — ${t.subject}${unread ? ` (${unread} unread)` : ''}`;
 }
 function markTaskMessagesRead(t) {
-  if (!currentUser || !t) return getTaskMessages(t);
+  if (!currentUser || !t || jwAlerts.visibleThread()!==t.id) return getTaskMessages(t);
   const messages = getTaskMessages(t);
   let changed = false;
   const next = messages.map(m => {
     if (!canCurrentUserSeeMessage(t, m)) return m;
-    if (!m || m.sender_email === currentUser.email) return m;
+    if (!m || sameEmail(m.sender_email,currentUser.email)) return m;
     const readBy = getReadByList(m);
-    if (readBy.includes(currentUser.email)) return m;
+    if (readBy.some(email=>sameEmail(email,currentUser.email))) return m;
     changed = true;
     return { ...m, read_by: [...readBy, currentUser.email] };
   });
   if (changed) {
     setTaskMessages(t, next);
     updateBadges();
+    jwAlerts.draw();
     jwMarkTaskMessagesReadAtomic(t).catch(err => console.warn('Read receipt sync failed:', err));
   }
   return next;
@@ -20806,7 +20715,7 @@ async function sendTaskMessage() {
     const saved = await jwSendTaskMessageAtomic(t, body, channel, msg.id);
     setTaskMessages(t, safeParseJSON(saved.messages, []));
     loadMessageThread();
-    notify('💬 Message sent', 'message');
+    notify('💬 Message sent', 'sent');
   } catch (err) {
     setTaskMessages(t, messages);
     input.value = body;
@@ -20842,15 +20751,14 @@ function messagesNewestFirst(messages) {
 const _notifiedMessageIds = new Set();
 
 function activeMessageThreadId() {
-  const activePage = document.querySelector('.page.active');
-  if (activePage?.id !== 'page-messages') return '';
-  return document.getElementById('msg-order-select')?.value || '';
+  return jwAlerts.visibleThread();
 }
 
 function shouldAlertForIncomingMessage(task, lastMessage, previousMessages = [], nextMessages = []) {
   if (!currentUser || !task || !lastMessage) return false;
   if (!taskParticipant(task)) return false;
   if (!canCurrentUserSeeMessage(task, lastMessage)) return false;
+  if (getReadByList(lastMessage).some(email=>sameEmail(email,currentUser.email))) return false;
   if (sameEmail(lastMessage.sender_email, currentUser.email)) return false;
   if (activeMessageThreadId() === task.id) return false;
   const messageId = lastMessage.id || `${task.id}:${lastMessage.sender_email || ''}:${lastMessage.at || nextMessages.length}`;
@@ -20861,8 +20769,9 @@ function shouldAlertForIncomingMessage(task, lastMessage, previousMessages = [],
 }
 
 function notifyIncomingMessage(task, lastMessage) {
+  jwAlerts.liveMessage(task,lastMessage);
   const orderId = task?.id || 'this order';
-  notify('', 'message', {
+  if(document.visibilityState!=='hidden')notify('', 'message', {
     title: 'New message received',
     body: `Order ${orderId} has a new chat update.`,
     onClick: () => openMessagesForTask(orderId)
@@ -20926,6 +20835,7 @@ function sendRealtimeNotification(title, body, options = {}) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   try {
     const notice = new Notification(title, {
+      silent: true,
       body: body || '',
       tag: options.tag || ('jw-' + Date.now()),
       renotify: !!options.renotify
@@ -22032,7 +21942,7 @@ sendTaskMessage = async function() {
     const saved = await jwSendTaskMessageAtomic(t, body, channel, msg.id);
     setTaskMessages(t, safeParseJSON(saved.messages, []));
     loadMessageThread();
-    notify('🛡️ Admin message sent', 'message');
+    notify('🛡️ Admin message sent', 'sent');
   } catch (err) {
     setTaskMessages(t, messages);
     input.value = body;
@@ -23172,6 +23082,7 @@ function renderAdminStudentMessagesPage() {
     return;
   }
 
+  markTaskMessagesRead(selected);
   const messages = messagesNewestFirst(getTaskMessages(selected));
   if (title) title.innerHTML = `${esc(selected.id)} — ${esc(selected.subject || 'Student order')}`;
   if (summary) summary.innerHTML = `
@@ -23209,6 +23120,7 @@ function adminSelectStudentMessageThread(id) {
     if (!mobile) return;
     if (typeof jwRestoreMessagePanelHome === 'function') jwRestoreMessagePanelHome('admin-student');
     document.getElementById('page-admin-student-messages')?.classList.add('jw-admin-mobile-chat-open');
+    markTaskMessagesRead(getTaskById(id));
   }, 120);
 }
 
@@ -23246,7 +23158,7 @@ async function adminSendStudentOrderMessage() {
   try {
     const saved = await jwSendTaskMessageAtomic(t, body, channel, msg.id);
     setTaskMessages(t, safeParseJSON(saved.messages, []));
-    notify('🛡️ Admin message sent');
+    notify('🛡️ Admin message sent', 'sent');
     renderAdminStudentMessagesPage();
     updateBadges();
   } catch (err) {
@@ -23629,23 +23541,6 @@ launchApp = function(options = {}) {
     jwSubscribeStudentAdminRealtime();
   }
 };
-
-const _jwNotifyOrigSendTaskMessage = sendTaskMessage;
-sendTaskMessage = function() {
-  const role = currentUser?.role;
-  _jwNotifyOrigSendTaskMessage();
-  if (role === 'student' || isJwAdmin()) {
-    setTimeout(() => playSound('message'), 80);
-  }
-};
-
-if (typeof adminSendStudentOrderMessage === 'function') {
-  const _jwNotifyOrigAdminSendStudentOrderMessage = adminSendStudentOrderMessage;
-  adminSendStudentOrderMessage = function() {
-    _jwNotifyOrigAdminSendStudentOrderMessage();
-    setTimeout(() => playSound('message'), 80);
-  };
-}
 
 const _jwNotifyOrigRenderAdminStudentMessagesPage = renderAdminStudentMessagesPage;
 renderAdminStudentMessagesPage = function() {
@@ -25203,44 +25098,13 @@ function attachBidButtonToTaskModal(taskId) {
   actions.innerHTML += `<button class="btn btn-primary" data-modal-view-bids="1" onclick="closeModal('modal-view-task');openBidRequestsForTask('${escJS(t.id)}')">📝 View Bids (${count})</button>`;
 }
 
-function playBidSound() {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    _audioCtx = _audioCtx || new Ctx();
-    if (_audioCtx.state === 'suspended') _audioCtx.resume();
-
-    const now = _audioCtx.currentTime;
-    const notes = [
-      { freq: 523, start: 0.00, dur: 0.18 },
-      { freq: 659, start: 0.18, dur: 0.20 },
-      { freq: 784, start: 0.39, dur: 0.22 },
-      { freq: 1046, start: 0.64, dur: 0.32 },
-      { freq: 784, start: 1.02, dur: 0.25 }
-    ];
-
-    notes.forEach(note => {
-      const osc = _audioCtx.createOscillator();
-      const gain = _audioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(note.freq, now + note.start);
-      gain.gain.setValueAtTime(0.0001, now + note.start);
-      gain.gain.linearRampToValueAtTime(0.16, now + note.start + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + note.dur);
-      osc.connect(gain);
-      gain.connect(_audioCtx.destination);
-      osc.start(now + note.start);
-      osc.stop(now + note.start + note.dur + 0.04);
-    });
-  } catch (err) {
-    console.warn('Bid sound failed:', err);
-  }
-}
+function playBidSound(){playSound('bid');}
 
 function sendBidBrowserNotification(task, bid, delta = 1) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   try {
     const notice = new Notification('New writer bid received', {
+      silent: true,
       body: `${bid?.writer_name || bid?.writer_email || 'A writer'} requested ${task.id}: ${task.subject || 'your order'}.`,
       tag: 'jw-bid-' + task.id,
       renotify: true
@@ -30264,40 +30128,7 @@ function jwTimeAgo(iso) {
   return day + ' day' + (day === 1 ? '' : 's') + ' ago';
 }
 
-function jwPlayNotificationSound(type = 'default') {
-  try {
-    if (typeof playSound === 'function') {
-      if (type === 'bid') playSound('message');
-      else if (type === 'submitted') playSound('submission');
-      else if (type === 'assigned' || type === 'revision') playSound('order');
-      else playSound('message');
-      return;
-    }
-  } catch {}
-
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
-    gain.connect(ctx.destination);
-
-    [660, 880, 740].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + i * 0.10);
-      osc.connect(gain);
-      osc.start(now + i * 0.10);
-      osc.stop(now + i * 0.10 + 0.15);
-    });
-
-    setTimeout(() => ctx.close?.(), 800);
-  } catch {}
-}
+function jwPlayNotificationSound(type,title){playSound(jwAlerts.kind(type,title));}
 
 function jwMaybeAskNotificationPermission() {
   try {
@@ -30312,6 +30143,7 @@ function jwBrowserNotify(n) {
   try {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     const note = new Notification(n.title || 'Janelle Writes', {
+      silent: true,
       body: n.body || '',
       icon: '/favicon.ico',
       tag: n.key || n.id || undefined
@@ -30388,9 +30220,9 @@ function jwEnsureNotificationPanel() {
     <div class="jw-notification-list" id="jw-notification-list"></div>
   `;
   document.body.appendChild(panel);
+  jwAlerts.mount(panel);
   return panel;
 }
-
 function jwNotificationTarget(n) {
   if (n.taskId) return `openTaskDetailsPage('${escJS(n.taskId)}')`;
   if (n.page) return `navigate('${escJS(n.page)}')`;
@@ -30399,6 +30231,7 @@ function jwNotificationTarget(n) {
 
 function jwRenderNotifications() {
   const panel = jwEnsureNotificationPanel();
+  jwAlerts.draw();
   const listEl = document.getElementById('jw-notification-list');
   const list = jwReadNotifications();
 
@@ -30720,7 +30553,7 @@ setInterval(() => {
 document.addEventListener('click', function(e) {
   const panel = document.getElementById('jw-notification-panel');
   if (!panel?.classList.contains('open')) return;
-  if (e.target.closest('#jw-notification-panel, #jw-notification-button')) return;
+  if (e.target.closest('#jw-notification-panel, #jw-notification-button, .mobile-notification-action')) return;
   jwToggleNotifications(false);
 }, true);
 
@@ -30779,15 +30612,24 @@ function jwMergeNotificationRows(dbRows = [], localRows = []) {
 async function jwLoadNotificationsFromSupabase() {
   if (!currentUser?.email || typeof _sb === 'undefined') return [];
 
-  const { data, error } = await _sb
-    .from('jw_notifications')
+  const recipient=jwUserKey();
+  const query=()=>_sb.from('jw_notifications')
     .select('id,user_email,actor_email,task_id,type,title,body,event_key,metadata,read_at,created_at')
-    .eq('user_email', currentUser.email.toLowerCase())
+    .eq('user_email', recipient)
     .order('created_at', { ascending: false })
-    .limit(80);
-
-  if (error) throw error;
-  return (data || []).map(jwNormalizeNotificationRow).filter(Boolean);
+    .order('id',{ascending:false});
+  const {data,error}=await query().limit(80);
+  if(error)throw error;
+  const rows=data||[];
+  if(rows.length===80){
+    for(let start=0;recipient===jwUserKey();start+=200){
+      const unread=await query().is('read_at',null).range(start,start+199);
+      if(unread.error)throw unread.error;
+      rows.push(...unread.data);
+      if(unread.data.length<200)break;
+    }
+  }
+  return recipient===jwUserKey()?rows.map(jwNormalizeNotificationRow).filter(Boolean):[];
 }
 
 async function jwLoadNotifications() {
@@ -30799,8 +30641,8 @@ async function jwLoadNotifications() {
     _jwNotificationCacheOwner = owner;
   }
 
-  if (_jwNotificationLoadRunning) return _jwNotificationRows;
-  _jwNotificationLoadRunning = true;
+  if (_jwNotificationLoadRunning===owner) return _jwNotificationRows;
+  _jwNotificationLoadRunning = owner;
 
   try {
     const local = jwReadNotifications();
@@ -30814,11 +30656,12 @@ async function jwLoadNotifications() {
       console.warn('Supabase notification load failed; using local fallback:', err);
     }
 
-    _jwNotificationRows = jwMergeNotificationRows(dbRows, local);
+    if(owner!==jwUserKey())return [];
+    _jwNotificationRows = jwMergeNotificationRows(dbRows, [...local,...jwReadNotifications()]);
     jwWriteNotifications(_jwNotificationRows);
     return _jwNotificationRows;
   } finally {
-    _jwNotificationLoadRunning = false;
+    if(_jwNotificationLoadRunning===owner)_jwNotificationLoadRunning = false;
   }
 }
 
@@ -30945,9 +30788,9 @@ jwAddNotification = function({ key, type = 'general', title, body, taskId = '', 
   jwWriteNotifications(_jwNotificationRows);
   jwRenderNotifications();
 
-  if (sound) jwPlayNotificationSound(type);
+  if (sound) { jwAlerts.liveEvent(local); jwPlayNotificationSound(type,local.title); }
   if (popup) {
-    try { notify('🔔 ' + local.title); } catch {}
+    try { notify('🔔 ' + local.title, null); } catch {}
     jwBrowserNotify(local);
   }
 
@@ -31066,10 +30909,15 @@ function jwStartNotificationsTableRealtime() {
             _jwNotificationRows = jwReadNotifications().filter(n => n.id !== row.id);
           } else {
             const normalized = jwNormalizeNotificationRow(row);
+            if(!normalized)return;
+            const known=jwReadNotifications().some(n=>n.id===normalized.id || (normalized.key && n.key===normalized.key));
             _jwNotificationRows = jwMergeNotificationRows([normalized], jwReadNotifications());
-            if (payload.eventType === 'INSERT') {
-              jwPlayNotificationSound(normalized.type);
-              try { notify('🔔 ' + normalized.title); } catch {}
+            if (payload.eventType === 'INSERT' && normalized.unread && !known) {
+              if(document.visibilityState!=='hidden'){
+                jwAlerts.liveEvent(normalized);
+                jwPlayNotificationSound(normalized.type,normalized.title);
+                try { notify('🔔 ' + normalized.title,null); } catch {}
+              }
               jwBrowserNotify(normalized);
             }
           }
@@ -32436,8 +32284,6 @@ setTimeout(() => {
 // ══════════════════════════════════════════════════════
 
 let _jwNotificationsInitialSynced = false;
-let _jwMessageAlertReady = false;
-let _jwLastUnreadMessageCount = null;
 
 function jwNotifReadCacheKey() {
   return 'jw_notification_read_keys_' + String(currentUser?.email || 'guest').trim().toLowerCase();
@@ -32546,7 +32392,7 @@ jwMergeNotificationRows = function(dbRows = [], localRows = []) {
 
   const rows = [...map.values()]
     .sort((a, b) => new Date(b.at || b.created_at || 0) - new Date(a.at || a.created_at || 0))
-    .slice(0, 100);
+    .filter((row,i)=>i<100 || row.unread);
 
   rows.filter(n => n.unread === false).forEach(jwRememberNotificationRead);
   return rows;
@@ -32557,11 +32403,14 @@ if (typeof jwLoadNotifications === 'function' && !jwLoadNotifications.__jwReadSt
   const __jwOriginalLoadNotifications = jwLoadNotifications;
 
   jwLoadNotifications = async function() {
+    const owner=jwUserKey();
     const rows = await __jwOriginalLoadNotifications.apply(this, arguments);
+    if(owner!==jwUserKey())return [];
     _jwNotificationRows = (rows || []).map(jwSanitizeNotificationForCurrentUser).filter(Boolean);
     _jwNotificationRows.filter(n => n.unread === false).forEach(jwRememberNotificationRead);
     jwWriteNotifications?.(_jwNotificationRows);
     _jwNotificationsInitialSynced = true;
+    jwAlerts.notificationsReady();
     return _jwNotificationRows;
   };
 
@@ -32716,139 +32565,23 @@ if (typeof jwStartNotificationsTableRealtime === 'function' && !jwStartNotificat
   jwStartNotificationsTableRealtime.__jwReadStatePatched = true;
 }
 
-// Message sound + popup alert when unread message count increases.
-// This avoids replaying old messages on login by arming only after the workspace has loaded.
-function jwCurrentUnreadMessagesCountSafe() {
-  try {
-    const c = typeof currentBadgeCounts === 'function' ? currentBadgeCounts() : null;
-    return Number(c?.unread || 0);
-  } catch {
-    const badge = document.getElementById('msg-unread-badge') || document.getElementById('topbar-msg-unread-badge');
-    return Number(badge?.textContent || 0) || 0;
-  }
+// Reconnect only after the signed-in workspace is visible. Read state comes
+// from the server, so an offline session never needs a running browser.
+let jwInboxSyncTimer;
+function jwResumeInbox(){
+  if(!currentUser || document.visibilityState==='hidden')return;
+  clearTimeout(jwInboxSyncTimer);
+  jwInboxSyncTimer=setTimeout(async()=>{
+    if(!currentUser || document.visibilityState==='hidden')return;
+    const owner=jwUserKey();
+    _jwTaskSummaryCache.at=0;
+    await Promise.allSettled([jwRefreshLiveSnapshot(),jwRefreshNotificationsUI()]);
+    if(owner===jwUserKey())jwAlerts.schedule();
+  },300);
 }
-
-function jwArmMessageAlerts() {
-  setTimeout(() => {
-    _jwLastUnreadMessageCount = jwCurrentUnreadMessagesCountSafe();
-    _jwMessageAlertReady = true;
-  }, 2200);
-}
-
-function jwShowNewMessageAlert(delta = 1) {
-  try {
-    if (typeof playSound === 'function') playSound('message');
-    else if (typeof jwPlayNotificationSound === 'function') jwPlayNotificationSound('message');
-  } catch {}
-
-  try { notify(delta > 1 ? `💬 ${delta} new messages` : '💬 New message'); } catch {}
-
-  try {
-    if ('Notification' in window) {
-      if (Notification.permission === 'granted') {
-        const n = new Notification('New message', {
-          body: delta > 1 ? `You have ${delta} new messages on Janelle Writes.` : 'You have a new message on Janelle Writes.',
-          icon: '/favicon.ico',
-          tag: 'jw-new-message'
-        });
-        n.onclick = () => {
-          window.focus();
-          try { openMessagesInbox(); } catch { navigate('messages'); }
-        };
-      } else if (Notification.permission === 'default') {
-        Notification.requestPermission().catch(() => {});
-      }
-    }
-  } catch {}
-}
-
-function jwCheckForNewMessageAlert() {
-  if (!currentUser || !_jwMessageAlertReady) return;
-
-  const count = jwCurrentUnreadMessagesCountSafe();
-  if (_jwLastUnreadMessageCount === null) {
-    _jwLastUnreadMessageCount = count;
-    return;
-  }
-
-  if (count > _jwLastUnreadMessageCount) {
-    jwShowNewMessageAlert(count - _jwLastUnreadMessageCount);
-  }
-
-  _jwLastUnreadMessageCount = count;
-}
-
-if (typeof updateBadges === 'function' && !updateBadges.__jwMessageAlertPatched) {
-  const __jwOriginalUpdateBadgesForMessageAlert = updateBadges;
-
-  updateBadges = function() {
-    const result = __jwOriginalUpdateBadgesForMessageAlert.apply(this, arguments);
-    setTimeout(jwCheckForNewMessageAlert, 80);
-    return result;
-  };
-
-  updateBadges.__jwMessageAlertPatched = true;
-}
-
-if (typeof launchApp === 'function' && !launchApp.__jwMessageAlertPatched) {
-  const __jwOriginalLaunchAppForMessageAlert = launchApp;
-
-  launchApp = function() {
-    const result = __jwOriginalLaunchAppForMessageAlert.apply(this, arguments);
-    _jwMessageAlertReady = false;
-    _jwLastUnreadMessageCount = null;
-    _jwNotificationsInitialSynced = false;
-
-    setTimeout(() => {
-      jwLoadNotifications?.()
-        .then(() => {
-          _jwNotificationsInitialSynced = true;
-          jwRenderNotifications?.();
-        })
-        .catch(() => { _jwNotificationsInitialSynced = true; });
-      jwArmMessageAlerts();
-    }, 900);
-
-    return result;
-  };
-
-  launchApp.__jwMessageAlertPatched = true;
-}
-
-if (typeof doLogout === 'function' && !doLogout.__jwMessageAlertPatched) {
-  const __jwOriginalDoLogoutForMessageAlert = doLogout;
-
-  doLogout = async function() {
-    _jwMessageAlertReady = false;
-    _jwLastUnreadMessageCount = null;
-    _jwNotificationsInitialSynced = false;
-    return await __jwOriginalDoLogoutForMessageAlert.apply(this, arguments);
-  };
-
-  doLogout.__jwMessageAlertPatched = true;
-}
-
-// Poll fallback in case realtime is delayed.
-setInterval(() => {
-  try {
-    if (currentUser) jwCheckForNewMessageAlert();
-  } catch {}
-}, 3500);
-
-// Boot safety.
-setTimeout(() => {
-  try {
-    if (currentUser) {
-      jwLoadNotifications?.()
-        .then(() => {
-          _jwNotificationsInitialSynced = true;
-          jwRenderNotifications?.();
-        })
-        .catch(() => { _jwNotificationsInitialSynced = true; });
-      jwArmMessageAlerts();
-    }
-  } catch {}
-}, 1500);
+window.addEventListener('online',jwResumeInbox);
+window.addEventListener('pageshow',jwResumeInbox);
+document.addEventListener('visibilitychange',jwResumeInbox);
 
 
 
@@ -33216,7 +32949,7 @@ async function sendMessageRoomMessage() {
     const saved = await jwSendTaskMessageAtomic(t, body, channel, msg.id);
     setTaskMessages(t, safeParseJSON(saved.messages, []));
     renderMessageRoomPage();
-    notify('✅ Message sent');
+    notify('✅ Message sent', 'sent');
   } catch (err) {
     setTaskMessages(t, messages);
     renderMessageRoomPage();
@@ -34355,12 +34088,31 @@ async function jwLoadTaskRows() {
   const email = String(currentUser.email || '').trim().toLowerCase();
   const role = String(currentUser.role || '').toLowerCase();
   const limit = window.jwIsMobileDeviceView?.() ? 120 : 500;
+  const admin = isJwAdmin();
+  // A new reply can be attached to an order older than the dashboard limit.
+  async function withOlderChats(rows, field) {
+    if(rows.length < limit)return rows;
+    const ids=new Set(rows.map(row=>row.id));
+    const oldest=rows[rows.length-1].created_at;
+    try {
+      for(let from=0;email===jwUserKey();from+=200){
+        let query=_sb.from('jw_tasks').select(JW_TASK_SUMMARY_COLUMNS)
+          .neq('messages','[]').lte('created_at',oldest);
+        if(!admin)query=query.eq(field,email);
+        const page=await jwRunTaskSummaryQuery(query.order('created_at',{ascending:false})
+          .order('id').range(from,from+199),'Older conversations');
+        for(const row of page)if(!ids.has(row.id)){rows.push(row);ids.add(row.id)}
+        if(page.length<200)break;
+      }
+    } catch(error){console.warn('Older conversations unavailable:',error)}
+    return rows;
+  }
 
-  if (typeof isJwAdmin === 'function' && isJwAdmin()) {
+  if (admin) {
     return jwRunTaskSummaryQuery(
       _sb.from('jw_tasks').select(JW_TASK_SUMMARY_COLUMNS).order('created_at', { ascending:false }).limit(limit),
       'Workspace loading'
-    );
+    ).then(rows=>withOlderChats(rows));
   }
 
   if (role === 'writer') {
@@ -34368,7 +34120,7 @@ async function jwLoadTaskRows() {
       jwRunTaskSummaryQuery(
         _sb.from('jw_tasks').select(JW_TASK_SUMMARY_COLUMNS).eq('taken_by', email).order('created_at', { ascending:false }).limit(limit),
         'Assigned tasks loading'
-      ),
+      ).then(rows=>withOlderChats(rows,'taken_by')),
       jwRunTaskSummaryQuery(
         _sb.from('jw_tasks').select(JW_TASK_SUMMARY_COLUMNS).is('taken_by', null).eq('status', 'pending').order('created_at', { ascending:false }).limit(limit),
         'Available tasks loading'
@@ -34381,7 +34133,7 @@ async function jwLoadTaskRows() {
     return jwRunTaskSummaryQuery(
       _sb.from('jw_tasks').select(JW_TASK_SUMMARY_COLUMNS).eq('posted_by', email).order('created_at', { ascending:false }).limit(limit),
       'Your tasks loading'
-    );
+    ).then(rows=>withOlderChats(rows,'posted_by'));
   }
 
   return [];
@@ -34648,6 +34400,7 @@ function jwApplyBackgroundWorkspaceResults(profileResult, taskResult) {
 
   if (taskResult?.status === 'fulfilled') {
     tasks = jwMergeTaskCachePreservingActive(taskResult.value || []);
+    jwAlerts.schedule();
   }
 
   try { updateBadges(); } catch {}
@@ -34663,6 +34416,7 @@ function jwApplyBackgroundWorkspaceResults(profileResult, taskResult) {
 
 function jwLoadWorkspaceInBackground(reason = 'login') {
   if (!currentUser) return Promise.resolve([]);
+  const owner=jwUserKey();
   if (_jwWorkspaceBackgroundFlight) return _jwWorkspaceBackgroundFlight;
 
   const profileRequest = currentUser.email && typeof dbGetUserByEmail === 'function'
@@ -34674,6 +34428,7 @@ function jwLoadWorkspaceInBackground(reason = 'login') {
 
   const flight = Promise.allSettled([profileRequest, taskRequest])
     .then(([profileResult, taskResult]) => {
+      if(owner!==jwUserKey())return [];
       jwApplyBackgroundWorkspaceResults(profileResult, taskResult);
       if (profileResult.status === 'rejected') console.warn('Workspace profile refresh delayed:', profileResult.reason);
       if (taskResult.status === 'rejected') console.warn('Workspace task refresh delayed:', taskResult.reason);
@@ -35761,7 +35516,7 @@ submitWriterBid = async function(taskId) {
     renderAvailableOrders();
     renderWriterBidsPage();
     updateBadges();
-    notify('Task request sent. It will update live when the owner responds.', 'message');
+    notify('Task request sent. It will update live when the owner responds.', 'bid');
   } catch (error) {
     notify('Bid failed: ' + (error?.message || error));
   } finally {
@@ -35826,14 +35581,16 @@ function jwSetLiveState(state) {
 async function jwRefreshLiveSnapshot() {
   if (!currentUser || document.visibilityState === 'hidden') return;
   try {
+    const owner=jwUserKey();
     const loaded = await dbGetTasks();
+    if(owner!==jwUserKey())return;
     tasks = jwMergeTaskCachePreservingActive(loaded || []);
     jwRenderLiveWorkspace();
+    jwAlerts.schedule();
   } catch (error) {
     console.warn('Live reconciliation warning:', error);
   }
 }
-
 subscribeRealtime = function() {
   if (_realtimeSub) {
     try { _sb.removeChannel(_realtimeSub); } catch {}
@@ -35874,14 +35631,13 @@ subscribeRealtime = function() {
         const afterMessages = getTaskMessages(row);
         const last = latestMessage(afterMessages);
         if (shouldAlertForIncomingMessage(row, last, beforeMessages, afterMessages)) notifyIncomingMessage(row, last);
-        if (previous.status !== 'submitted' && row.status === 'submitted' && sameEmail(row.posted_by, currentUser.email)) {
-          notify(`Work for ${row.id} is ready for review.`, 'submit');
-        }
       }
       jwRenderLiveWorkspace(row.id || old.id || '');
+      jwAlerts.schedule();
     })
     .subscribe(status => {
       jwSetLiveState(status);
+      if(status==='SUBSCRIBED')jwResumeInbox();
       clearInterval(_jwLiveRefreshTimer);
       if (status !== 'SUBSCRIBED') {
         _jwLiveRefreshTimer = setInterval(jwRefreshLiveSnapshot, 15000);
@@ -35991,6 +35747,13 @@ async function jwEnforceAdminRoute() {
 if (typeof doLogout === 'function' && !doLogout.__jwLiveCoherenceCleanup) {
   const _jwCoherentLogout = doLogout;
   doLogout = async function() {
+    jwAlerts.reset(true);
+    clearTimeout(jwInboxSyncTimer);
+    _notifiedMessageIds.clear();
+    _jwWorkspaceBackgroundFlight=null;
+    _jwTaskSummaryCache.at=0;
+    _jwNotificationsInitialSynced=false;
+    document.getElementById('jw-notification-panel')?.remove();
     document.querySelectorAll('.page.ops').forEach(el=>el.replaceChildren());
     document.querySelectorAll('dialog.ops').forEach(el=>el.close());
     _jwActiveTaskSnapshot = null;
@@ -36160,7 +35923,7 @@ confirmDispute = async function() {
     jwApplyWorkflowTask(row);
     closeModal('modal-dispute');
     jwRefreshWorkflowViews(id);
-    notify('Dispute opened successfully.', 'message');
+    notify('Dispute opened successfully.', 'dispute');
     navigate('disputes');
   } catch (err) {
     notify('Could not open dispute: ' + (err?.message || err));

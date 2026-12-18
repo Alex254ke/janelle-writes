@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const source=readFileSync(new URL('../assets/inbox-alerts.js',import.meta.url),'utf8');
+const storage=()=>{
+  const data=new Map();
+  return {getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+};
+function fixture(){
+  const notes=[],toasts=[],messages=[],events=[];
+  let tick;
+  class AudioContext {
+    state='running';currentTime=0;
+    createOscillator(){return {frequency:{},connect:g=>g,start(){notes.push(this.frequency.value)},stop(){}}}
+    createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}
+  }
+  const env={document:{visibilityState:'visible',addEventListener(){},getElementById(){},querySelector(){}},
+    window:{AudioContext},localStorage:storage(),sessionStorage:storage(),currentUser:{email:'User@test'},
+    setTimeout:fn=>{tick=fn},clearTimeout:()=>{tick=null},sameEmail:(a,b)=>a.toLowerCase()===b.toLowerCase(),
+    messageableTasks:()=>[{id:'order'}],visibleMessagesForCurrentUser:()=>messages.filter(m=>!m.private),
+    getReadByList:m=>m.read_by||[],latestMessage:list=>list.at(-1),messageSentAtValue:m=>m?.at||0,
+    jwReadNotifications:()=>events,jwRenderNotifications(){},notify:(_,tone,data)=>toasts.push({tone,...data})};
+  const load=()=>vm.runInNewContext(source+';jwAlerts',{...env});
+  const app=load();
+  return {app,load,env,messages,events,notes,toasts,sync:(client=app)=>{client.schedule();client.notificationsReady();tick()}};
+}
+const incoming={id:'1',sender_email:'writer@test'};
+test('catch-up excludes own, read and private messages and does not repeat on reload',()=>{
+  const f=fixture();
+  f.messages.push(incoming,{...incoming,id:'2',read_by:['USER@test']},{id:'3',sender_email:'user@test'},{...incoming,id:'4',private:true});
+  f.events.push({key:'a',unread:true},{key:'b',unread:false});
+  f.sync();f.sync(f.load());
+  assert.deepEqual(f.toasts.map(t=>t.body),['1 unread message · 1 unread notification']);
+  f.messages[0]={...incoming,id:'5'};
+  f.sync();
+  assert.equal(f.toasts[1].tone,'message');
+  f.app.reset(true);f.sync();
+  assert.equal(f.toasts.length,3);
+});
+test('live alert deduplicates, hidden alerts catch up and accounts have separate history',()=>{
+  const f=fixture();f.sync();
+  f.messages.push(incoming);
+  f.app.liveMessage({id:'order'},incoming);f.sync();
+  f.env.document.visibilityState='hidden';
+  f.events.push({key:'new'});f.app.liveEvent(f.events[0]);f.sync();
+  assert.equal(f.toasts.length,0);
+  f.env.document.visibilityState='visible';f.sync();
+  assert.equal(f.toasts[0].body,'1 unread notification');
+  f.env.currentUser.email='second@test';f.sync();
+  assert.equal(f.toasts[1].body,'1 unread message · 1 unread notification');
+});
+test('every sound has distinct notes, respects mute, and waits for interaction',()=>{
+  const {app,env,notes}=fixture();
+  app.play('message');assert.equal(notes.length,0);
+  app.unlock();assert.deepEqual(notes.splice(0),[590,830]);
+  const signatures=new Set();
+  for(const type of Object.keys(app.tones)){
+    app.play(type,true);
+    assert.ok(notes.length);
+    signatures.add(notes.splice(0).join(','));
+  }
+  assert.equal(signatures.size,Object.keys(app.tones).length);
+  env.localStorage.setItem('jw:muted:user@test','1');
+  app.play('paid',true);assert.equal(notes.length,0);
+  assert.equal(app.kind('general','Deadline extension'),'deadline');
+});
