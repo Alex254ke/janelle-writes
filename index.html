@@ -13725,12 +13725,12 @@ body.dark-mode .jw-live-indicator {
   <div class="page content" id="page-emp-tasks">
     <div class="section-header"><div class="section-title">My <span>Orders</span></div></div>
     <div class="tabs">
-      <div class="tab active" onclick="empSwitchTab(this,'all')">All</div>
-      <div class="tab" onclick="empSwitchTab(this,'pending')">Pending</div>
-      <div class="tab" onclick="empSwitchTab(this,'progress')">In Progress</div>
-      <div class="tab" onclick="empSwitchTab(this,'completed')">Completed</div>
-      <div class="tab" onclick="empSwitchTab(this,'disputed')">Disputed <span class="tab-badge" id="emp-dispute-tab-badge">0</span></div>
-      <div class="tab" onclick="empSwitchTab(this,'revision')">Revisions <span class="tab-badge" id="emp-revision-badge">0</span></div>
+      <button type="button" class="tab active" onclick="empSwitchTab(this,'all')">All</button>
+      <button type="button" class="tab" onclick="empSwitchTab(this,'pending')">Pending</button>
+      <button type="button" class="tab" onclick="empSwitchTab(this,'progress')">In Progress</button>
+      <button type="button" class="tab" onclick="empSwitchTab(this,'completed')">Completed</button>
+      <button type="button" class="tab" onclick="empSwitchTab(this,'disputed')">Disputed <span class="tab-badge" id="emp-dispute-tab-badge">0</span></button>
+      <button type="button" class="tab" onclick="empSwitchTab(this,'revision')">Revisions <span class="tab-badge" id="emp-revision-badge">0</span></button>
     </div>
     <div class="search-bar">
       <input class="search-input" type="text" id="emp-search" placeholder="🔍  Search orders..." oninput="empFilterTasks()">
@@ -14054,11 +14054,11 @@ body.dark-mode .jw-live-indicator {
   <div class="page content" id="page-writer-tasks">
     <div class="section-header"><div class="section-title">My <span>Tasks</span></div></div>
     <div class="tabs">
-      <div class="tab active" onclick="writerSwitchTab(this,'all')">All</div>
-      <div class="tab" onclick="writerSwitchTab(this,'progress')">In Progress</div>
-      <div class="tab" onclick="writerSwitchTab(this,'late')">Late <span class="tab-badge" id="writer-late-tab-badge">0</span></div>
-      <div class="tab" onclick="writerSwitchTab(this,'completed')">Completed</div>
-      <div class="tab" onclick="writerSwitchTab(this,'disputed')">Disputed <span class="tab-badge" id="writer-dispute-tab-badge">0</span></div>
+      <button type="button" class="tab active" onclick="writerSwitchTab(this,'all')">All</button>
+      <button type="button" class="tab" onclick="writerSwitchTab(this,'progress')">In Progress</button>
+      <button type="button" class="tab" onclick="writerSwitchTab(this,'late')">Late <span class="tab-badge" id="writer-late-tab-badge">0</span></button>
+      <button type="button" class="tab" onclick="writerSwitchTab(this,'completed')">Completed</button>
+      <button type="button" class="tab" onclick="writerSwitchTab(this,'disputed')">Disputed <span class="tab-badge" id="writer-dispute-tab-badge">0</span></button>
     </div>
     <div class="table-wrap">
       <div class="table-scroll">

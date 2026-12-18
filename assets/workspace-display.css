@@ -1,3 +1,37 @@
+#app-shell .btn-success { color:#fff; background:#107265; }
+#app-shell .btn-success:hover { background:#095a50; }
+#app-shell .table-wrap td em { color:#50696f; }
+#app-shell .table-wrap td[style*="color:var(--rust)"] { color:#a43c28 !important; }
+body.dark-mode #app-shell .table-wrap td em { color:var(--premium-muted); }
+#app-shell :is(#page-emp-tasks,#page-writer-tasks) .tabs {
+  display:flex; flex-wrap:wrap; gap:6px; padding:5px;
+  border:1px solid #d9e5df; border-radius:14px; background:#fff;
+  overflow:visible; margin-bottom:18px;
+}
+#app-shell :is(#page-emp-tasks,#page-writer-tasks) .tab {
+  margin:0; border:0; border-radius:9px; padding:9px 10px;
+  font-family:inherit; font-size:13px; gap:6px; justify-content:center;
+  color:#486268; background:transparent; white-space:normal; flex:1 1 auto;
+  transition:color .15s,background-color .15s;
+}
+#app-shell :is(#page-emp-tasks,#page-writer-tasks) .tab:is(:hover,.active) {
+  background:#e2f4ee; color:#0c675b;
+}
+body.dark-mode #app-shell :is(#page-emp-tasks,#page-writer-tasks) .tabs {
+  background:var(--panel); border-color:var(--edge);
+}
+body.dark-mode #app-shell :is(#page-emp-tasks,#page-writer-tasks) .tab { color:#c5dddd; }
+body.dark-mode #app-shell :is(#page-emp-tasks,#page-writer-tasks) .tab:is(:hover,.active) {
+  background:#214947; color:#a1f1df;
+}
+@media (max-width:760px) {
+  #app-shell :is(#page-emp-tasks,#page-writer-tasks) .tab { flex:1 1 28%; padding:8px 4px; font-size:12px; }
+  #app-shell :is(#page-emp-tasks,#page-writer-tasks) .table-wrap { margin-inline:0; }
+}
+@media (max-width:389px) {
+  #app-shell :is(#page-emp-tasks,#page-writer-tasks) .tab { flex-basis:44%; }
+}
+
 /* Shared by the account workspaces. Keep light document previews independent. */
 body.dark-mode #app-shell {
   --premium-muted:#b6cccf;
