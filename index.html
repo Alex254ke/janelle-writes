@@ -12066,11 +12066,12 @@ body.dark-mode .jw-live-indicator {
 </style>
 <meta property="og:url" content="https://www.janellewrites.it.com/">
 <link rel="stylesheet" href="assets/landing-refresh.css" media="(max-width: 760px)">
-<link rel="stylesheet" href="assets/mobile-workspace.css" media="(max-width: 760px)">
+<link rel="stylesheet" href="assets/mobile-workspace.css" media="(width < 1024px)">
 <link rel="stylesheet" href="assets/desktop-workspace.css" media="(min-width: 1024px)">
 <link rel="stylesheet" href="assets/dashboard-overview.css">
 <link rel="stylesheet" href="assets/employer-task-form.css">
 <link rel="stylesheet" href="assets/writer-bidding.css">
+<link rel="stylesheet" href="assets/workspace-display.css">
 </head>
 <body>
 
@@ -33466,49 +33467,7 @@ function jwFinalFixMobileTopbarLayout() {
     actions.insertBefore(dark, actions.firstElementChild);
   }
 
-  if (jwFinalMobileView()) {
-    topbar.style.display = 'grid';
-    topbar.style.gridTemplateColumns = '54px minmax(0, 1fr)';
-    topbar.style.overflow = 'hidden';
-
-    left.style.width = '54px';
-    left.style.minWidth = '54px';
-    left.style.maxWidth = '54px';
-    left.style.flex = '0 0 54px';
-    left.style.zIndex = '5';
-
-    menu.style.position = 'relative';
-    menu.style.zIndex = '8';
-    menu.style.width = '48px';
-    menu.style.minWidth = '48px';
-    menu.style.height = '48px';
-    menu.style.margin = '0';
-
-    actions.style.minWidth = '0';
-    actions.style.width = '100%';
-    actions.style.maxWidth = '100%';
-    actions.style.overflowX = 'auto';
-    actions.style.overflowY = 'hidden';
-    actions.style.position = 'relative';
-    actions.style.zIndex = '1';
-
-    if (dark) {
-      dark.style.width = '48px';
-      dark.style.minWidth = '48px';
-      dark.style.height = '48px';
-      dark.style.padding = '0';
-      dark.style.justifyContent = 'center';
-    }
-  } else {
-    topbar.style.display = '';
-    topbar.style.gridTemplateColumns = '';
-    topbar.style.overflow = '';
-    left.style.width = '';
-    left.style.minWidth = '';
-    left.style.maxWidth = '';
-    left.style.flex = '';
-    actions.style.overflowX = '';
-  }
+  // The topbar media queries own sizing. Inline mobile dimensions survived resizing.
 }
 
 function jwFinalOpenMessageRoom(id) {
@@ -33630,16 +33589,6 @@ if (typeof navigate === 'function' && !navigate.__jwFinalMobileTopbarPatched) {
   navigate.__jwFinalMobileTopbarPatched = true;
 }
 
-window.addEventListener('resize', () => setTimeout(jwFinalFixMobileTopbarLayout, 80));
-window.addEventListener('orientationchange', () => setTimeout(jwFinalFixMobileTopbarLayout, 250));
-
-setTimeout(jwFinalFixMobileTopbarLayout, 300);
-setTimeout(jwFinalFixMobileTopbarLayout, 1000);
-setInterval(() => {
-  try {
-    if (currentUser && jwFinalMobileView()) jwFinalFixMobileTopbarLayout();
-  } catch {}
-}, 1800);
 
 
 

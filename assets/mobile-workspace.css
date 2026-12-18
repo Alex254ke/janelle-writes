@@ -1,5 +1,5 @@
 /* Order actions stay on screen on phones. Desktop keeps its original tables. */
-@media (max-width:760px) {
+@media (width < 1024px) {
   #app-shell .mobile-order-table,
   #app-shell .mobile-order-table tbody { display:block; min-width:0; width:100%; }
   #app-shell .mobile-order-table thead { display:none; }

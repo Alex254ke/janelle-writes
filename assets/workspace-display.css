@@ -1,0 +1,141 @@
+/* Shared by the account workspaces. Keep light document previews independent. */
+body.dark-mode #app-shell {
+  --premium-muted:#b6cccf;
+  --readable:#edf7f6;
+  --highlight:#88e6d5;
+  --panel:#152b33;
+  --edge:#38545c;
+  scrollbar-color:#49676f #102028;
+}
+body.dark-mode #app-shell :is(.task-detail-body,.bid-card,.bid-request-detail-card,.bid-task-card,.jw-review-workflow) {
+  --muted:var(--premium-muted);
+  --charcoal:var(--readable);
+  --ink:var(--readable);
+}
+body.dark-mode #app-shell :is(.task-detail-text,.task-detail-danger-note,.bid-message,
+  .bid-owner-strip-title,.bid-task-subject,.bid-request-detail-title,.bid-writer-name,
+  .writer-bid-message-box,.jw-context-empty strong,.message-conversation-empty strong,
+  .jw-submission-text,.jw-submission-file-name) { color:var(--readable); }
+body.dark-mode #app-shell :is(.stat-label,.task-detail-stat-label,.bid-note,.bid-owner-strip-sub,
+  .bid-task-meta,.jw-submission-subtitle,.jw-submission-file-meta,.jw-submission-empty,
+  .jw-review-workflow p,.jw-context-empty,.jw-context-empty span,.qa-desc,
+  .message-conversation-preview,.message-conversation-meta,.jw-context-fact span) {
+  color:var(--premium-muted);
+}
+body.dark-mode #app-shell :is(.jw-message-eyebrow,.jw-submission-label,.jw-submission-link,
+  .bid-task-id,.guide-list .check,.writer-bid-moved-note,.order-link) { color:var(--highlight); }
+body.dark-mode #app-shell :is(.bid-live-count,.bid-count-inline,.jw-submission-pill,.jw-message-secure-pill) {
+  background:#1c4245;
+  border-color:#386863;
+  color:#abf3e4;
+}
+body.dark-mode #app-shell .bid-live-count strong { color:inherit; }
+body.dark-mode #app-shell :is(.bid-advantage,.jw-review-payment-note) {
+  background:#403421;
+  color:#ffdf9c;
+  border-color:#745e37;
+}
+body.dark-mode #app-shell .table-wrap th {
+  background:#1c343d;
+  color:#c5dddd;
+  border-color:var(--edge);
+}
+body.dark-mode #app-shell .table-wrap td[style*="color:var(--rust)"] { color:#ffab99 !important; }
+body.dark-mode #app-shell .table-wrap td::before { color:var(--premium-muted); }
+body.dark-mode #app-shell :is(.form-input,.form-select,.search-input,textarea) {
+  color-scheme:dark;
+  color:var(--readable);
+  background-color:#10232b;
+  border-color:#506c74;
+}
+body.dark-mode #app-shell :is(input,textarea)::placeholder { color:#a8c0c4; opacity:1; }
+body.dark-mode #app-shell .btn-primary:not(.premium-hero-actions *),
+body.dark-mode #auth-screen :is(.btn-primary,.auth-tab.active) {
+  background:#117366;
+  color:white;
+}
+body.dark-mode #app-shell .btn-primary:not(.premium-hero-actions *):hover { background:#0d645b; }
+body.dark-mode #auth-screen :is(.auth-back-link,.auth-back-link .arrow,#login-form a) { color:#97e9db !important; }
+
+/* The fixed sidebar consumes 248px above 900px. The title yields first. */
+#app-shell .topbar-left { min-width:0; }
+#app-shell .topbar-title {
+  min-width:0;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
+#app-shell #topbar-actions { max-width:100%; }
+#app-shell #topbar-actions .btn { white-space:nowrap; }
+@media (min-width:821px) and (max-width:1160px) {
+  #app-shell .topbar { gap:12px; padding-inline:16px; }
+  #app-shell #topbar-actions { gap:7px; }
+  #topbar-actions :is(.dark-toggle-label,.jw-notify-label) { display:none; }
+  #app-shell #topbar-actions :is(#dark-mode-toggle,#jw-notification-button) {
+    width:42px; height:42px; padding:0; justify-content:center;
+  }
+}
+@media (max-width:760px) {
+  #app-shell #topbar-actions { justify-content:flex-end; }
+  #app-shell :is(#page-student-dashboard,#page-emp-dashboard) table td::before {
+    font-size:10px;
+    color:#526b72;
+  }
+  body.dark-mode #app-shell :is(#page-student-dashboard,#page-emp-dashboard) table tr {
+    background:var(--panel); border-color:var(--edge); box-shadow:none;
+  }
+  body.dark-mode #app-shell :is(#page-student-dashboard,#page-emp-dashboard) table td::before {
+    color:var(--premium-muted);
+  }
+  #app-shell .task-detail-actions, #app-shell .task-detail-cover-top > div { width:100%; }
+  #app-shell :is(.task-detail-actions,.jw-review-actions,.jw-submission-actions) .btn {
+    flex:1 1 140px; min-height:44px; white-space:normal;
+  }
+  #app-shell :is(.task-detail-body,.task-detail-cover) { padding:clamp(12px,4vw,24px); }
+  #app-shell .task-detail-body { gap:14px; }
+  #app-shell .task-detail-section { padding:14px; }
+  #app-shell .task-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  #app-shell .task-detail-stat { padding:12px; }
+  #app-shell :is(.bid-card-top,.jw-submission-head,.jw-review-workflow-head) { flex-wrap:wrap; }
+  #auth-screen .auth-role-select { width:100%; }
+}
+#app-shell :is(.task-detail-body,.task-detail-section,.task-detail-grid,.task-detail-stat,
+  .task-detail-cover-top > div,.bid-card,.jw-submission-file > div,.jw-review-workflow) {
+  min-width:0; overflow-wrap:anywhere;
+}
+#app-shell .task-detail-title { font-size:clamp(28px,3.6vw,50px); line-height:1.12; }
+#app-shell :is(.task-detail-text,.bid-message,.jw-submission-text) { font-size:15px; line-height:1.7; }
+#app-shell :is(.stat-label,.task-detail-stat-label) { font-size:11px; letter-spacing:.055em; }
+#app-shell .task-detail-text { max-width:80ch; }
+#app-shell .jw-review-workflow p { font-size:14px; }
+#app-shell :is(.jw-submission-subtitle,.bid-owner-strip-sub,.bid-note) { font-size:13px; }
+#app-shell :is(button,a,input,textarea,select,[tabindex]):focus-visible,
+#auth-screen :is(button,a,input,select):focus-visible {
+  outline:3px solid #299f91; outline-offset:3px;
+}
+@media (prefers-reduced-motion:reduce) {
+  #app-shell :is(.btn,.nav-item,.sidebar,.page,.stat-card,.qa-card,.modal,.task-detail-page-card) {
+    animation:none; transition:none;
+  }
+}
+
+/* The illustration is hidden at 1180px. Remove its grid track at the same point. */
+@media (max-width:1180px) {
+  #auth-screen .auth-shell {
+    grid-template-columns:minmax(0,1fr);
+    justify-items:center;
+    background:radial-gradient(ellipse at top,#dcefeb,#f4f8f7 75%);
+    height:100dvh;
+    overflow-y:auto;
+  }
+  body.dark-mode #auth-screen .auth-shell { background:radial-gradient(ellipse at top,#1c4247,#09171f 78%); }
+  #auth-screen .auth-panel {
+    align-self:safe center;
+    height:auto;
+    max-height:100%;
+    padding:clamp(22px,4vw,42px) !important;
+  }
+}
+@media (max-width:560px) {
+  #auth-screen .auth-panel { min-height:100dvh !important; padding:24px 16px !important; }
+}
