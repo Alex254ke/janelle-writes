@@ -13463,8 +13463,8 @@ body.dark-mode .jw-live-indicator {
     <div class="jw-admin-page-head">
       <div class="jw-admin-page-copy">
         <div class="jw-admin-eyebrow"><i class="bi bi-shield-lock" aria-hidden="true"></i> Authorized operations</div>
-        <h1>Admin Control Center</h1>
-        <p>Review money movement, resolve platform exceptions, and monitor every sensitive action from one accountable workspace.</p>
+        <h1>Operations overview</h1>
+        <p>Orders, payments and account support</p>
       </div>
       <div class="jw-admin-session-badge">
         <i class="bi bi-patch-check-fill" aria-hidden="true"></i>
@@ -13506,6 +13506,9 @@ body.dark-mode .jw-live-indicator {
     </div>
   </div>
 
+  <div class="page content ops" id="page-admin-users"></div>
+  <div class="page content ops" id="page-admin-finance"></div>
+  <div class="page content ops" id="page-invoices"></div>
   <!-- ADMIN: FILTERED ORDERS -->
   <div class="page content" id="page-admin-filtered-orders">
     <div class="section-header">
@@ -16650,12 +16653,12 @@ function canRestoreAppPage(page) {
     return ['student-dashboard', 'emp-post', 'emp-tasks'].includes(page);
   }
   if (currentUser.role === 'employer') {
-    return ['emp-dashboard', 'emp-post', 'emp-tasks', 'emp-invoice', 'emp-payment', 'bid-requests'].includes(page);
+    return ['invoices', 'emp-dashboard', 'emp-post', 'emp-tasks', 'emp-invoice', 'emp-payment', 'bid-requests'].includes(page);
   }
   return [
     'writer-dashboard', 'writer-available', 'writer-tasks', 'writer-submit',
     'writer-revisions', 'writer-tracker', 'writer-payment', 'writer-earnings',
-    'writer-bids'
+    'writer-bids', 'invoices'
   ].includes(page);
 }
 
@@ -16808,6 +16811,8 @@ function buildSidebar() {
     nav.innerHTML = `
       <div class="nav-section">Admin</div>
       <div class="nav-item" data-page="admin-control" onclick="navigate('admin-control')"><span class="icon">🛡️</span> Admin Control</div>
+      <div class="nav-item" data-page="admin-finance" onclick="navigate('admin-finance')"><span class="icon"><i class="bi bi-receipt"></i></span> Payments & invoices</div>
+      <div class="nav-item" data-page="admin-users" onclick="navigate('admin-users')"><span class="icon"><i class="bi bi-people"></i></span> Users</div>
       <div class="nav-item" data-page="admin-student-orders" onclick="navigate('admin-student-orders')"><span class="icon">🎓</span> Student Orders</div>
       <div class="nav-item" data-page="admin-student-messages" onclick="navigate('admin-student-messages')"><span class="icon">💬</span> Student Messages</div>
       <div class="nav-item" data-page="admin-wallet" onclick="navigate('admin-wallet')"><span class="icon">🏦</span> Wallet Requests</div>
@@ -16846,6 +16851,7 @@ function buildSidebar() {
       <div class="nav-item" data-page="messages" onclick="openMessagesInbox()"><span class="icon">💬</span> Messages <span class="message-unread-badge" id="msg-unread-badge">0</span></div>
       <div class="nav-section">Finance</div>
       <div class="nav-item" data-page="emp-invoice" onclick="navigate('emp-invoice')"><span class="icon">🧾</span> Invoice</div>
+      <div class="nav-item" data-page="invoices" onclick="navigate('invoices')"><span class="icon"><i class="bi bi-files"></i></span> Partner invoices</div>
       <div class="nav-item" data-page="emp-payment" onclick="navigate('emp-payment')"><span class="icon">💳</span> Payment</div>
       <div class="nav-item" data-page="wallet" onclick="navigate('wallet')"><span class="icon">🏦</span> Wallet</div>
       <div class="nav-item" data-page="fines" onclick="navigate('fines')"><span class="icon">💸</span> Fines <span class="nav-badge" id="fines-badge">0</span></div>
@@ -16868,6 +16874,7 @@ function buildSidebar() {
       <div class="nav-item" data-page="writer-tracker" onclick="navigate('writer-tracker')"><span class="icon">📡</span> Tracker</div>
       <div class="nav-section">Account</div>
       <div class="nav-item" data-page="writer-earnings" onclick="navigate('writer-earnings')"><span class="icon">💰</span> My Earnings</div>
+      <div class="nav-item" data-page="invoices" onclick="navigate('invoices')"><span class="icon"><i class="bi bi-files"></i></span> Partner invoices</div>
       <div class="nav-item" data-page="wallet" onclick="navigate('wallet')"><span class="icon">🏦</span> Wallet</div>
       <div class="nav-item" data-page="fines" onclick="navigate('fines')"><span class="icon">💸</span> Fines <span class="nav-badge" id="fines-badge">0</span></div>
       <div class="nav-item" data-page="writer-payment" onclick="navigate('writer-payment')"><span class="icon">💳</span> Payment Details</div>
@@ -17332,6 +17339,7 @@ const pageTitles = {
   'admin-commission': 'Commission Dashboard',
   'admin-wallet': 'Wallet Requests',
   'admin-control': 'Admin Control Center',
+  'invoices':'Partner invoices', 'admin-users':'Users', 'admin-finance':'Payments & invoices',
   'admin-student-orders': 'Student Orders',
   'admin-student-messages': 'Student Messages',
   'admin-filtered-orders': 'Admin Orders',
@@ -17379,6 +17387,7 @@ function navigate(page, options = {}) {
     case 'admin-commission': if (typeof renderCommissionDashboard === 'function') renderCommissionDashboard(); break;
     case 'admin-wallet':     if (typeof renderAdminWalletPage === 'function') renderAdminWalletPage(); break;
     case 'admin-control':    if (typeof renderAdminControlPage === 'function') renderAdminControlPage(); break;
+    case 'admin-users': case 'admin-finance': case 'invoices': jwOperations(page); break;
     case 'admin-student-orders': if (typeof renderAdminStudentOrdersPage === 'function') renderAdminStudentOrdersPage(); break;
     case 'admin-student-messages': if (typeof renderAdminStudentMessagesPage === 'function') renderAdminStudentMessagesPage(); break;
     case 'admin-filtered-orders': if (typeof renderAdminFilteredOrdersPage === 'function') renderAdminFilteredOrdersPage(); break;
@@ -19104,7 +19113,7 @@ function renderEmpTasks() {
           ${hasOpenDispute(t) ? `<button class="btn btn-warn btn-sm" onclick="navigate('disputes')">View Dispute</button>` : ''}
           ${t.status==='completed' && t.taken_by ? `<button class="btn btn-revision btn-sm" onclick="openRevisionModal('${t.id}')">Revise</button><button class="btn btn-primary btn-sm" onclick="openRatingModal('${t.id}','writer')">Rate</button>` : ''}
           ${canCancelTask(t) ? `<button class="btn btn-danger btn-sm" onclick="openCancelOrderModal('${t.id}')">Cancel</button>` : ''}
-          ${t.payment==='unpaid' && t.total>0 && !isCancelledTask(t) ? `<button class="btn btn-success btn-sm" onclick="empMarkPaid('${escJS(t.id)}')">${currentUser.role==='student' ? 'Payment options' : 'Mark Paid'}</button>` : ''}
+          ${t.payment==='unpaid' && t.total>0 && !isCancelledTask(t) ? `<button class="btn btn-success btn-sm" onclick="jwOrderCheckout('${escJS(t.id)}')">Pesapal</button> <button class="btn btn-outline btn-sm" onclick="empMarkPaid('${escJS(t.id)}')">Till receipt</button>` : ''}
         </div>
       </td>
     </tr>
@@ -19238,7 +19247,7 @@ function submitManualOrderPayment(id, code) {
   const t = tasks.find(t => t.id === id);
   if (!t) return;
   if (isCancelledTask(t)) { notify('⚠️ Cancelled orders cannot be marked paid.'); return; }
-  const updates = { payment: 'pending_review', mpesa_code: code };
+  const updates = { payment: 'pending_review', mpesa_code: code.trim().toUpperCase() };
   dbUpdateTask(id, updates).then(() => {
     Object.assign(t, updates);
     empPopulatePaySelect();
@@ -21643,8 +21652,7 @@ empMarkPaid = function(id) {
   if (currentUser?.role === 'student') {
     const order = getTaskById(id);
     if (!order) return;
-    navigate('wallet');
-    notify('Order ' + order.id + ' · ' + studentTaskAmountText(order) + '. Contact admin for payment guidance.');
+    jwTillReceipt(order);
     return;
   }
   notify('Enter your M-Pesa code so admin can verify this payment.');
@@ -23400,6 +23408,8 @@ buildSidebar = function() {
     nav.innerHTML = `
       <div class="nav-section">Admin</div>
       <div class="nav-item" data-page="admin-control" onclick="navigate('admin-control')"><span class="icon">🛡️</span> Admin Control</div>
+      <div class="nav-item" data-page="admin-finance" onclick="navigate('admin-finance')"><span class="icon"><i class="bi bi-receipt"></i></span> Payments & invoices</div>
+      <div class="nav-item" data-page="admin-users" onclick="navigate('admin-users')"><span class="icon"><i class="bi bi-people"></i></span> Users</div>
       <div class="nav-item" data-page="admin-student-orders" onclick="navigate('admin-student-orders')"><span class="icon">🎓</span> Student Orders <span class="nav-badge" id="admin-student-orders-badge">0</span></div>
       <div class="nav-item" data-page="admin-student-messages" onclick="navigate('admin-student-messages')"><span class="icon">💬</span> Student Messages <span class="message-unread-badge" id="admin-student-messages-badge">0</span></div>
       <div class="nav-item" data-page="admin-wallet" onclick="navigate('admin-wallet')"><span class="icon">🏦</span> Wallet Requests <span class="nav-badge" id="admin-wallet-badge">0</span></div>
@@ -23793,42 +23803,7 @@ function renderAdminFilteredOrdersPage() {
   `;
 }
 
-function renderAdminUsersPageInline() {
-  const users = adminKnownUsersSafe();
-  _adminOrderFilterMode = 'all';
-  navigate('admin-filtered-orders');
-  setTimeout(() => {
-    const title = document.getElementById('admin-filtered-title');
-    const sub = document.getElementById('admin-filtered-subtitle');
-    const wrap = document.getElementById('admin-filtered-orders-wrap');
-    if (title) title.innerHTML = 'Known <span>Users</span>';
-    if (sub) sub.textContent = 'Users discovered from posted and assigned orders.';
-    if (!wrap) return;
-    wrap.innerHTML = `<div class="card" style="padding:0;overflow:hidden;">
-      <div style="padding:18px 22px;border-bottom:1px solid var(--border);font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:700;">
-        Known Users <span style="font-family:'DM Sans',sans-serif;font-size:12px;color:var(--muted);font-weight:500;margin-left:8px;">${users.length} user${users.length === 1 ? '' : 's'}</span>
-      </div>
-      <div class="admin-table-wrap">
-        <table style="width:100%;border-collapse:collapse;min-width:720px;">
-          <thead><tr style="background:var(--ink);">
-            <th style="padding:12px 14px;text-align:left;color:#d9b56b;font-size:11px;text-transform:uppercase;">Name</th>
-            <th style="padding:12px 14px;text-align:left;color:#d9b56b;font-size:11px;text-transform:uppercase;">Email</th>
-            <th style="padding:12px 14px;text-align:left;color:#d9b56b;font-size:11px;text-transform:uppercase;">Role</th>
-            <th style="padding:12px 14px;text-align:left;color:#d9b56b;font-size:11px;text-transform:uppercase;">Action</th>
-          </tr></thead>
-          <tbody>
-            ${users.map(u => `<tr style="border-bottom:1px solid var(--border);">
-              <td style="padding:12px 14px;font-weight:700;">${esc(u.name || 'User')}</td>
-              <td style="padding:12px 14px;">${esc(u.email)}</td>
-              <td style="padding:12px 14px;"><span class="badge badge-style">${esc(u.role || 'User')}</span></td>
-              <td style="padding:12px 14px;"><button class="btn btn-outline btn-sm" onclick="navigate('messages')">Open Messages</button></td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>`;
-  }, 80);
-}
+function renderAdminUsersPageInline() { navigate('admin-users'); }
 
 const _jwClickableAdminOrigRenderAdminControlPage = renderAdminControlPage;
 renderAdminControlPage = function() {
@@ -33492,13 +33467,6 @@ if (typeof navigate === 'function' && !navigate.__jwFinalMobileTopbarPatched) {
 // ══════════════════════════════════════════════════════
 
 function jwPesapalCurrencyForUser() {
-  try {
-    const country = String(currentUser?.country || currentUser?.profile?.country || currentUser?.profile?.location || '').toLowerCase();
-    if (country.includes('uganda')) return 'UGX';
-    if (country.includes('tanzania')) return 'TZS';
-    if (country.includes('rwanda')) return 'RWF';
-    if (country.includes('burundi')) return 'BIF';
-  } catch {}
   return 'KES';
 }
 
@@ -33717,30 +33685,8 @@ if (typeof sendPesapalStkPush === 'function') {
 
     try {
       jwSetPesapalResult('Sending payment request to Pesapal...');
-      const merchantReference = 'JW-WAL-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2,7).toUpperCase();
-      const data = await jwPesapalFetchJson('/api/pesapal-stk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount, currency, phone, email: currentUser.email, name: currentUser.name || currentUser.email, merchantReference, description: `Janelle Writes wallet top-up ${currency} ${amount}` })
-      });
-
-      try {
-        if (typeof dbInsertWalletTransaction === 'function') {
-          await dbInsertWalletTransaction({
-            tx_ref: merchantReference,
-            user_email: currentUser.email.toLowerCase(),
-            type: 'topup',
-            amount,
-            code: data.order_tracking_id || merchantReference,
-            till: 'Pesapal',
-            status: 'pending_review',
-            note: 'Pesapal payment initiated',
-            metadata: { provider:'pesapal', currency, phone, merchant_reference:merchantReference, order_tracking_id:data.order_tracking_id || '', redirect_url:data.redirect_url || '' },
-            created_at: new Date().toISOString()
-          });
-        }
-      } catch(e) { console.warn('Wallet pending row save failed:', e); }
-
+      const data = await jwCheckoutRequest({amount, currency, phone});
+      const merchantReference = data.merchant_reference;
       if (data.redirect_url) {
         if (payWindow) payWindow.location.href = data.redirect_url;
         jwSetPesapalResult(`✅ Pesapal request created.<br><strong>Reference:</strong> ${esc(merchantReference)}<br><strong>Tracking ID:</strong> ${esc(data.order_tracking_id || 'Pending')}<br><a href="${esc(data.redirect_url)}" target="_blank" rel="noopener">Open Pesapal checkout</a>`);
@@ -34022,7 +33968,7 @@ function jwReviewPanelHtml(task) {
     <div class="jw-review-actions">
       ${paid || isAdmin
         ? `<button class="btn btn-primary" onclick="jwOpenReviewAction('${escJS(task.id)}','complete')">Approve &amp; Complete</button>`
-        : `<button class="btn btn-primary" onclick="empMarkPaid('${escJS(task.id)}')">Confirm Payment First</button>`}
+        : `<button class="btn btn-primary" onclick="jwOrderCheckout('${esc(escJS(task.id))}')">Confirm Payment First</button><button class="btn btn-outline" onclick="empMarkPaid('${esc(escJS(task.id))}')">Till receipt</button>`}
       <button class="btn btn-outline" onclick="jwOpenReviewAction('${escJS(task.id)}','revision')">Request Revision</button>
       <button class="btn btn-warn" onclick="openDisputeModal('${escJS(task.id)}')">Open Dispute</button>
     </div>
@@ -35528,47 +35474,23 @@ renderAdminControlPage = function() {
   }
 
   const all = typeof adminAllOrdersSafe === 'function' ? adminAllOrdersSafe() : (tasks || []);
-  const users = typeof adminKnownUsersSafe === 'function' ? adminKnownUsersSafe() : [];
-  const paymentReviews = typeof adminPaymentsToConfirmSafe === 'function' ? adminPaymentsToConfirmSafe() : [];
   const disputes = all.filter(task => hasOpenDispute(task));
   const completed = all.filter(task => task.status === 'completed');
-  const gross = all.reduce((sum, task) => sum + Number(task.total || 0), 0);
-
   el.innerHTML = `
-    <div class="jw-admin-command-bar">
-      <section class="jw-admin-command-card">
-        <div class="jw-admin-command-title"><strong>Operations desk</strong><small>Choose a controlled workflow</small></div>
-        <div class="jw-admin-actions">
-          <button class="jw-admin-action" type="button" onclick="navigate('admin-wallet')"><i class="bi bi-wallet2" aria-hidden="true"></i><span><strong>Wallet reviews</strong><small>Deposits and withdrawals</small></span></button>
-          <button class="jw-admin-action" type="button" onclick="openAdminFilteredOrders('payments')"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i><span><strong>Payment checks</strong><small>Confirm paid orders</small></span></button>
-          <button class="jw-admin-action" type="button" onclick="navigate('disputes')"><i class="bi bi-life-preserver" aria-hidden="true"></i><span><strong>Dispute desk</strong><small>Resolve order exceptions</small></span></button>
-          <button class="jw-admin-action" type="button" onclick="navigate('admin-reassign')"><i class="bi bi-person-check" aria-hidden="true"></i><span><strong>Reassignment</strong><small>Review writer changes</small></span></button>
-          <button class="jw-admin-action" type="button" onclick="openAdminFilteredOrders('all')"><i class="bi bi-kanban" aria-hidden="true"></i><span><strong>All orders</strong><small>Full platform view</small></span></button>
-          <button class="jw-admin-action" type="button" onclick="renderAdminUsersPageInline()"><i class="bi bi-people" aria-hidden="true"></i><span><strong>User directory</strong><small>Known accounts</small></span></button>
-          <button class="jw-admin-action" type="button" onclick="navigate('admin-commission')"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i><span><strong>Commission ledger</strong><small>Platform earnings</small></span></button>
-          <button class="jw-admin-action" type="button" onclick="openMessagesInbox()"><i class="bi bi-chat-square-text" aria-hidden="true"></i><span><strong>Communications</strong><small>Open message center</small></span></button>
-        </div>
-      </section>
-      <aside class="jw-admin-integrity-card">
-        <i class="bi bi-database-lock" aria-hidden="true"></i>
-        <strong>Decision integrity</strong>
-        <p>Sensitive financial actions use a locked review workflow so balances, payouts, and order state change together.</p>
-        <div class="jw-admin-integrity-list">
-          <span><i class="bi bi-check2" aria-hidden="true"></i> Verified admin identity</span>
-          <span><i class="bi bi-check2" aria-hidden="true"></i> Required decision reason</span>
-          <span><i class="bi bi-check2" aria-hidden="true"></i> Permanent audit record</span>
-        </div>
-      </aside>
-    </div>
-    <div class="jw-admin-metrics">
-      <button class="jw-admin-metric" type="button" onclick="navigate('admin-wallet')" style="--metric-color:#0b887d;--metric-tint:#dff4ef"><i class="bi bi-wallet2" aria-hidden="true"></i><strong id="jw-admin-wallet-pending">…</strong><span>Wallet reviews</span></button>
-      <button class="jw-admin-metric" type="button" onclick="openAdminFilteredOrders('payments')" style="--metric-color:#b0781e;--metric-tint:#fff3d9"><i class="bi bi-cash-coin" aria-hidden="true"></i><strong>${paymentReviews.length}</strong><span>Payment checks</span></button>
-      <button class="jw-admin-metric" type="button" onclick="openAdminFilteredOrders('disputes')" style="--metric-color:#b84e43;--metric-tint:#ffebe7"><i class="bi bi-exclamation-diamond" aria-hidden="true"></i><strong>${disputes.length}</strong><span>Open disputes</span></button>
-      <button class="jw-admin-metric" type="button" onclick="openAdminFilteredOrders('completed')" style="--metric-color:#6750a4;--metric-tint:#eee8ff"><i class="bi bi-check2-square" aria-hidden="true"></i><strong>${completed.length}</strong><span>Completed orders</span></button>
-      <button class="jw-admin-metric" type="button" onclick="openAdminFilteredOrders('all')"><i class="bi bi-grid" aria-hidden="true"></i><strong>${all.length}</strong><span>Total orders</span></button>
-      <button class="jw-admin-metric" type="button" onclick="renderAdminUsersPageInline()"><i class="bi bi-people" aria-hidden="true"></i><strong>${users.length}</strong><span>Known users</span></button>
-      <button class="jw-admin-metric" type="button" onclick="navigate('admin-commission')" style="--metric-color:#9b6a15;--metric-tint:#fff1cf"><i class="bi bi-bar-chart-line" aria-hidden="true"></i><strong>${esc(jwAdminFormatMoney(gross))}</strong><span>Gross order value</span></button>
-      <button class="jw-admin-metric" type="button" onclick="openMessagesInbox()" style="--metric-color:#486784;--metric-tint:#e5f0fa"><i class="bi bi-chat-dots" aria-hidden="true"></i><strong>Open</strong><span>Message center</span></button>
+    <div class="ops">
+      <div class="ops-grid">
+        <button onclick="navigate('admin-finance')"><i class="bi bi-receipt"></i><strong>Payments & invoices</strong>Collections · Writer payouts</button>
+        <button onclick="navigate('admin-users')"><i class="bi bi-people"></i><strong>User directory</strong>Search registered accounts</button>
+        <button onclick="openAdminFilteredOrders('all')"><i class="bi bi-kanban"></i><strong>Order desk</strong>${all.length} loaded · ${completed.length} complete</button>
+        <button onclick="navigate('admin-wallet')"><i class="bi bi-wallet2"></i><strong>Wallet requests</strong><span id="jw-admin-wallet-pending">…</span> awaiting review</button>
+      </div>
+      <div class="ops-bar">
+        <button onclick="navigate('disputes')">Disputes · ${disputes.length}</button>
+        <button onclick="navigate('admin-reassign')">Reassign writers</button>
+        <button onclick="navigate('admin-commission')">Commission ledger</button>
+        <button onclick="openMessagesInbox()">Messages</button>
+        <small>Decision integrity · Changes are logged</small>
+      </div>
     </div>
     <div class="jw-admin-operations-grid">
       <section class="card jw-admin-table-card">
@@ -35745,6 +35667,7 @@ adminOverrideTask = function(id, field, value) {
     context.innerHTML = `
       <div class="jw-admin-review-detail"><small>Order</small><strong>${esc(id)} · ${esc(task.subject || 'Untitled')}</strong></div>
       <div class="jw-admin-review-detail"><small>Override field</small><strong>${esc(field === 'payment' ? 'Payment status' : 'Order status')}</strong></div>
+      ${field==='payment'?'<div class="jw-admin-review-detail"><small>Verify till receipt against statement</small><strong>'+esc(task.mpesa_code||'No receipt supplied')+'</strong></div>':''}
       <div class="jw-admin-review-detail"><small>Current value</small><strong>${esc(previous || 'Not set')}</strong></div>
       <div class="jw-admin-review-detail"><small>New value</small><strong>${esc(value)}</strong></div>`;
   }
@@ -35776,6 +35699,7 @@ async function submitAdminTaskOverride() {
     jwPendingAdminTaskOverride = null;
     await refreshTasks();
     renderAdminControlPage();
+    if (document.getElementById('page-admin-finance')?.classList.contains('active')) jwOperations('admin-finance');
     if (document.getElementById('page-admin-filtered-orders')?.classList.contains('active')) renderAdminFilteredOrdersPage();
     renderEmpPaySummary();
     updateBadges();
@@ -35933,6 +35857,11 @@ subscribeRealtime = function() {
       }
       tasks = dedupeTasks(tasks);
 
+      if (previous && previous.payment !== row.payment && !document.querySelector('dialog[open],.modal.open')) {
+        for(const page of ['admin-finance','invoices']){
+          if(document.getElementById('page-'+page)?.classList.contains('active')) jwOperations(page);
+        }
+      }
       if (payload.eventType === 'INSERT' && currentUser.role === 'writer' && row.status === 'pending' && !sameEmail(row.posted_by, currentUser.email)) {
         notify(`New work posted: ${row.id}`, 'order');
       }
@@ -36019,7 +35948,7 @@ finishSecureAuthSession = async function(session, options = {}) {
   if (result && isJwAdmin()) {
     buildSidebar();
     buildTopbar();
-    navigate('admin-control', { skipHistory:true });
+    navigate(jwOpsLanding(), { skipHistory:true });
     return true;
   }
   try { await _sb.auth.signOut(); } catch {}
@@ -36031,6 +35960,10 @@ finishSecureAuthSession = async function(session, options = {}) {
   return false;
 };
 
+function jwOpsLanding(){
+  const page=location.hash.slice(1);
+  return ['admin-users','admin-finance'].includes(page)?page:'admin-control';
+}
 async function jwEnforceAdminRoute() {
   if (!jwIsAdminPath()) return;
   if (currentUser && isJwAdmin()) {
@@ -36039,7 +35972,7 @@ async function jwEnforceAdminRoute() {
     document.getElementById('app-shell').style.display = 'block';
     buildSidebar();
     buildTopbar();
-    navigate('admin-control', { skipHistory:true });
+    navigate(jwOpsLanding(), { skipHistory:true });
     return;
   }
   if (currentUser) {
@@ -36054,6 +35987,8 @@ async function jwEnforceAdminRoute() {
 if (typeof doLogout === 'function' && !doLogout.__jwLiveCoherenceCleanup) {
   const _jwCoherentLogout = doLogout;
   doLogout = async function() {
+    document.querySelectorAll('.page.ops').forEach(el=>el.replaceChildren());
+    document.querySelectorAll('dialog.ops').forEach(el=>el.close());
     _jwActiveTaskSnapshot = null;
     window.__jwLastRenderedTaskSnapshot = null;
     window.__jwTaskDetailMemory = new Map();
@@ -36402,6 +36337,8 @@ if (document.readyState === 'loading') {
 }
 </script>
 
+<link rel="stylesheet" href="/assets/operations.css">
+<script src="/assets/operations.js"></script>
 <script src="assets/landing-refresh.js"></script>
 <script src="assets/employer-task-form.js"></script>
 <script type="module" src="assets/writer-bidding.js"></script>

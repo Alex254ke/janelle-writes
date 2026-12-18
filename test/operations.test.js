@@ -1,0 +1,53 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {verifiedState,callback} from '../lib/payments.js';
+import email,{notice} from '../api/order-email.js';
+import checkout from '../api/pesapal-stk.js';
+
+const row={reference:'JW-ORD-test',tracking:'one',currency:'KES',amount:200};
+const tx={merchant_reference:row.reference,status_code:1,payment_status_description:'Completed',currency:'KES',amount:'200.00'};
+test('Pesapal binds the exact reference, currency, amount and tracking ID',()=>{
+  assert.equal(verifiedState(row,tx,'one'),'completed');
+  for(const patch of [{currency:'USD'},{amount:201},{merchant_reference:'other'}])
+    assert.throws(()=>verifiedState(row,{...tx,...patch},'one'));
+  assert.throws(()=>verifiedState(row,tx,'other'));
+  assert.equal(verifiedState(row,{...tx,status_code:0},'one'),'pending');
+  assert.equal(verifiedState(row,{...tx,status_code:3,payment_status_description:'Reversed'},'one'),'reversed');
+});
+test('unauthenticated checkout cannot initiate payment',async()=>{
+  const result=await checkout.fetch(new Request('https://example.com',{method:'POST'}));
+  assert.equal(result.status,401);
+});
+test('callback ignores spoofed status and consults provider',async t=>{
+  Object.assign(process.env,{SUPABASE_URL:'https://example.com',SUPABASE_SERVICE_ROLE_KEY:'mock',PESAPAL_CONSUMER_KEY:'mock',PESAPAL_CONSUMER_SECRET:'mock'});
+  let result;
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    if(url.includes('jw_checkouts'))return Response.json([row]);
+    if(url.includes('RequestToken'))return Response.json({token:'mock'});
+    if(url.includes('GetTransactionStatus'))return Response.json({...tx,status_code:0});
+    assert.match(url,/jw_confirm_checkout/);
+    result=JSON.parse(opts.body);
+    return Response.json('pending');
+  });
+  const r=await callback(new Request('https://example.com/?OrderTrackingId=one&OrderMerchantReference=JW-ORD-test&status=completed'),'ipn');
+  assert.equal(r.status,200);assert.equal(result.p_status,'pending');
+});
+test('mail uses queued address, ignores request recipient and sends once',async t=>{
+  process.env.RESEND_API_KEY='mock';
+  const event={id:crypto.randomUUID(),created_at:new Date().toISOString(),attempts:0,kind:'assigned',recipient:'writer@example.org',task_id:'A'};
+  const task={id:'A',taken_by:event.recipient,subject:'Essay',pages:2,status:'assigned',posted_by:'client@example.org'};
+  let sent=0;
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    if(url.includes('jw_tasks'))return Response.json([task]);
+    if(url.includes('jw_users'))return Response.json([{role:'writer'}]);
+    if(url.includes('resend.com')){
+      assert.equal(opts.headers['Idempotency-Key'],event.id);
+      assert.deepEqual(JSON.parse(opts.body).to,[event.recipient]);sent++;return Response.json({id:'123'});
+    }
+    if(opts.method==='PATCH') Object.assign(event,JSON.parse(opts.body));
+    return Response.json(event.sent_at?[]:[event]);
+  });
+  const run=()=>email.fetch(new Request('https://example.com',{method:'POST',body:JSON.stringify({id:event.id,to:'other@example.org'})}));
+  assert.equal((await run()).status,200);assert.equal((await run()).status,409);assert.equal(sent,1);
+  assert.match(notice({...event,kind:'submitted'},task).text,/#emp-tasks/);
+});
