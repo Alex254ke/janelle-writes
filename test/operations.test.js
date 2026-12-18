@@ -8,13 +8,19 @@ import {readFileSync} from 'node:fs';
 test('admin deep links can render before session boot finishes',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   const boot=html.indexOf('(function init()');
-  const operations=html.indexOf('<script src="/assets/operations.js"></script>');
+  const operations=html.indexOf('<script src="/assets/operations.js');
   assert.ok(operations>=0 && operations<boot);
   assert.match(html.slice(0,boot),/function jwPromiseTimeout\(/);
 });
 
 const row={reference:'JW-ORD-test',tracking:'one',currency:'KES',amount:200};
 const tx={merchant_reference:row.reference,status_code:1,payment_status_description:'Completed',currency:'KES',amount:'200.00'};
+import {runInNewContext} from 'node:vm';
+test('historical invoices separate currencies and flag missing prices',()=>{
+  const src=readFileSync(new URL('../assets/operations.js',import.meta.url),'utf8');
+  const format=runInNewContext(src+';opsCharges');
+  assert.equal(format([{currency:'KES',charge:100},{currency:'USD',charge:50},{currency:'USD',charge:40},{charge:null}]),'KES 100.00 · USD 90.00 · Missing quotes: 1');
+});
 test('Pesapal binds the exact reference, currency, amount and tracking ID',()=>{
   assert.equal(verifiedState(row,tx,'one'),'completed');
   for(const patch of [{currency:'USD'},{amount:201},{merchant_reference:'other'}])

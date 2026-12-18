@@ -5,7 +5,18 @@ async function jwCheckoutRequest(body){
     'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token
   },body:JSON.stringify(body)});
 }
-const opsMoney=n=>n==null?'Check quote':'KES '+Number(n).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const opsMoney=(n,currency='KES')=>n==null?'Check quote':currency+' '+Number(n).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});
+function opsCharges(rows){
+  const sums=new Map();
+  let missing=0;
+  for(const row of rows){
+    if(row.charge==null){missing++;continue}
+    sums.set(row.currency,(sums.get(row.currency)||0)+row.charge);
+  }
+  const parts=Array.from(sums,([code,value])=>opsMoney(value,code));
+  if(missing)parts.push('Missing quotes: '+missing);
+  return parts.join(' · ')||opsMoney(0);
+}
 function opsDialog(title,detail,label,button,save){
   const d=document.createElement('dialog');
   d.className='ops';
@@ -118,7 +129,7 @@ async function jwOperations(page){
       ]);
       if(user!==currentUser||!head.isConnected)return;
       const paid=new Map(credits.map(c=>[c.task_id,c]));
-      const prices=new Map(quotes.filter(x=>x.currency_code==='KES').map(x=>[x.task_id,Number(x.student_total)]));
+      const prices=new Map(quotes.filter(x=>['KES','USD'].includes(x.currency_code)&&x.student_total>0).map(x=>[x.task_id,x]));
       const refs=new Map(receipts.map(x=>[x.task_id,x.reference]));
       const reviews=checks.filter(c=>c.state!=='completed');
       const hold=new Set(reviews.map(c=>c.task_id));
@@ -127,7 +138,9 @@ async function jwOperations(page){
       orders.forEach((t,i)=>{
         t.i=i;
         const student=t.student_order||t.order_type==='international_student';
-        t.charge=student&&admin?prices.get(t.id):Number(t.total);
+        const quote=student&&admin?prices.get(t.id):null;
+        t.currency=quote?.currency_code||'KES';
+        t.charge=student&&admin?(quote?Number(quote.student_total):null):Number(t.total);
         t.net=taskCommission(t).payout;
         const credit=paid.get(t.id);
         t.settled=credit?.writer===t.taken_by?.toLowerCase()?credit?.method:null;
@@ -154,9 +167,9 @@ async function jwOperations(page){
         d.innerHTML=`<small>Janelle Writes / Account invoice · INV-${esc(p.id)}</small>
           <h2>${esc(p.label)}</h2><p>Statement as of ${new Date().toLocaleDateString('en-GB')} · ${p.rows.length} orders</p>
           ${p.rows.map(t=>`<article><div><b>${esc(t.id)}</b><small>${esc(t.created_at.slice(0,10))} · ${esc(t.subject)}</small></div>
-            <div>${opsMoney(t.charge)}<small>${esc(t.payment)}</small></div>
+            <div>${opsMoney(t.charge,t.currency)}<small>${esc(t.payment)}</small></div>
             ${writer||admin?`<div>Net ${opsMoney(t.net)}<small>Fee ${opsMoney(Number(t.total)-t.net)} · ${esc(t.settled||(t.legacy?'Verify history':t.due?'Due':'On hold'))}</small></div>`:''}</article>`).join('')}
-          <p>Order total: ${opsMoney(p.rows.some(t=>t.charge==null)?null:total(p.rows,'charge'))} · Unconfirmed: ${opsMoney(due.some(t=>t.charge==null)?null:total(due,'charge'))}</p>
+          <p>Order total: ${opsCharges(p.rows)} · Unconfirmed: ${opsCharges(due)}</p>
           ${writer||admin?'<b>Writer payout due: '+opsMoney(total(p.rows.filter(t=>t.due),'net'))+'</b>':''}
           <div class="ops-bar"><button>Close</button><button class="on">Print / PDF</button></div>`;
         document.body.append(d);d.onclose=()=>d.remove();
@@ -166,18 +179,18 @@ async function jwOperations(page){
         const rows=orders.filter(t=>match([t.id,t.label,t.subject,admin?t.posted_by+' '+t.taken_by:''].join(' ')));
         out.innerHTML=admin?`<div class="ops-grid">${['Unpaid','Till review','Paid orders','Writer due'].map(k=>{
           const group=rows.filter(modes[k]);
-          return `<button data-mode="${k}" class="${filter.value===k?'on':''}">${k} · ${group.length}<strong>${opsMoney(total(group,k==='Writer due'?'net':'charge'))}</strong>${group.some(t=>t.charge==null)?'Missing quotes excluded':''}</button>`
+          return `<button data-mode="${k}" class="${filter.value===k?'on':''}">${k} · ${group.length}<strong>${k==='Writer due'?opsMoney(total(group,'net')):opsCharges(group)}</strong></button>`
         }).join('')}</div>`:'';
         const grouped=filter.value==='Partner invoices';
         const items=grouped?[...new Set(rows.map(t=>t.pair).filter(Boolean))]:rows.filter(modes[filter.value]);
         list(items,t=>grouped?`<article><div><b>${esc(t.label)}</b><small>INV-${esc(t.id)} · ${t.rows.length} orders</small></div>
           <button data-invoice="${t.rows[0].i}">View invoice</button></article>`:
           `<article><div><b>${esc(t.id)}</b><small>${esc(t.label)} · ${esc(t.status)}</small></div>
-          <div>${opsMoney(t.charge)}<small>${esc(t.payment)} · ${online.has(t.id)?'Pesapal':esc(t.mpesa_code||'')}</small></div>
+          <div>${opsMoney(t.charge,t.currency)}<small>${esc(t.payment)} · ${online.has(t.id)?'Pesapal':esc(t.mpesa_code||'')}</small></div>
           <div>Net ${opsMoney(t.net)}<small>${esc(t.settled||(t.legacy?'Verify history':t.due?'Writer due':'On hold'))} ${esc(refs.get(t.id)||'')}</small></div>
           <div>${t.pair?'<button data-invoice="'+t.i+'">Invoice</button>':''}
           ${t.eligible?'<button class="on" data-pay="'+t.i+'">Record payout</button>':''}
-          ${t.payment==='pending_review'&&t.mpesa_code&&t.charge>0?'<button data-review="'+t.i+'">Verify till</button>':''}</div></article>`);
+          ${t.payment==='pending_review'&&t.mpesa_code&&t.currency==='KES'&&t.charge>0?'<button data-review="'+t.i+'">Verify till</button>':''}</div></article>`);
         out.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{filter.value=b.dataset.mode;offset=0;draw()});
         out.querySelectorAll('[data-invoice]').forEach(b=>b.onclick=()=>invoice(orders[b.dataset.invoice].pair));
         out.querySelectorAll('[data-review]').forEach(b=>b.onclick=async()=>{
