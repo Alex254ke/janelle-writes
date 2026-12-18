@@ -2666,10 +2666,11 @@ body.dark-mode .google-auth-separator::after {
   min-width: 0;
 }
 .landing-brand-mark {
-  width: 42px;
-  height: 42px;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
-  background: #071a24 var(--jw-logo-url) center / 115% 115% no-repeat;
+  /* The seal occupies 438px of a 641px canvas, slightly above center. */
+  background: #050507 var(--jw-logo-url) 48% 42% / 140% auto no-repeat;
   box-shadow: 0 14px 28px rgba(15,25,35,0.16);
   flex-shrink: 0;
 }
@@ -3840,6 +3841,37 @@ body.dark-mode .google-auth-separator::after {
 }
 .landing-trustline strong i { font-size:16px; flex:0 0 16px; }
 .landing-trustline span { padding-inline-start:24px; color:#52696e; font-size:12px; line-height:1.5; }
+#landing-page .landing-trustline {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  column-gap:20px;
+}
+.landing-benefits {
+  grid-area:1 / 2 / 3 / 3;
+  display:flex;
+  align-items:center;
+  gap:clamp(16px,2vw,32px);
+  margin:0;
+  padding:0;
+  list-style:none;
+  color:#205b58;
+  font-size:12px;
+  font-weight:600;
+}
+.landing-benefits li { display:flex; align-items:center; gap:8px; }
+.landing-benefits i {
+  display:grid; place-items:center;
+  width:34px; height:34px; border-radius:50%;
+  background:#def3ed; color:#116b62; font-size:17px;
+}
+@media (max-width:960px) {
+  .landing-benefits li { font-size:0; gap:0; }
+}
+@media (max-width:760px) {
+  #landing-page .landing-trustline { display:flex; align-items:flex-start; }
+  .landing-benefits { display:none; }
+}
 .landing-hero { min-height:0; display:block; padding:0 0 12px; }
 .landing-hero-panel {
   min-height:0;
@@ -9003,7 +9035,7 @@ body.dark-mode #auth-screen .auth-return-btn:hover {
     backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
   }
   #landing-page .landing-brand { min-width:0; gap:10px; }
-  #landing-page .landing-brand-mark { width:40px; height:40px; }
+  #landing-page .landing-brand-mark { width:44px; height:44px; }
   #landing-page .landing-brand-text { font-size:23px; white-space:nowrap; }
   #landing-page .landing-mobile-header-actions {
     display:flex; align-items:center; gap:6px; margin-left:auto;
@@ -11921,24 +11953,19 @@ body.dark-mode .jw-admin-review-detail {
   border:0 !important;
   border-radius:50% !important;
   background-color:#071a24 !important;
-  background-size:115% 115% !important;
-  background-position:center !important;
+  background-size:140% auto !important;
+  background-position:48% 42% !important;
   background-repeat:no-repeat !important;
   box-shadow:0 10px 24px rgba(0,0,0,.22) !important;
 }
-#app-shell .user-avatar,
-#app-shell .user-avatar img,
-#app-shell [class*="profile-avatar"],
-#app-shell [class*="profile-avatar"] img,
-#app-shell .jw-message-avatar,
-#app-shell .jw-message-avatar img {
+:is(.user-avatar,.profile-avatar-large,.profile-mini-avatar,.partner-profile-avatar,.partner-profile-mini-avatar,.jw-message-avatar) {
   aspect-ratio:1;
+  flex-shrink:0;
+  padding:0;
   overflow:hidden;
   border-radius:50% !important;
 }
-#app-shell .user-avatar img,
-#app-shell [class*="profile-avatar"] img,
-#app-shell .jw-message-avatar img {
+:is(.user-avatar,.profile-avatar-large,.profile-mini-avatar,.partner-profile-avatar,.partner-profile-mini-avatar,.jw-message-avatar) > img {
   width:100% !important;
   height:100% !important;
   display:block;
@@ -12184,6 +12211,11 @@ body.dark-mode .jw-live-indicator {
     <div class="landing-trustline" aria-label="Janelle Writes service promise">
       <strong><i class="bi bi-patch-check" aria-hidden="true"></i> Reliable writing support for every deadline.</strong>
       <span>Clear workflows, secure delivery, and responsive assistance in one place.</span>
+      <ul class="landing-benefits" aria-label="Service features">
+        <li title="Order tracking"><i class="bi bi-list-check" aria-hidden="true"></i>Order tracking</li>
+        <li title="Secure files"><i class="bi bi-shield-lock" aria-hidden="true"></i>Secure files</li>
+        <li title="Live chat"><i class="bi bi-chat-dots" aria-hidden="true"></i>Live chat</li>
+      </ul>
     </div>
 
     <section class="landing-hero">
@@ -12624,6 +12656,11 @@ body.dark-mode .jw-live-indicator {
     <div class="landing-trustline" aria-label="Janelle Writes service promise">
       <strong><i class="bi bi-patch-check" aria-hidden="true"></i> Reliable writing support for every deadline.</strong>
       <span>Clear workflows, secure delivery, and responsive assistance in one place.</span>
+      <ul class="landing-benefits" aria-label="Service features">
+        <li title="Order tracking"><i class="bi bi-list-check" aria-hidden="true"></i>Order tracking</li>
+        <li title="Secure files"><i class="bi bi-shield-lock" aria-hidden="true"></i>Secure files</li>
+        <li title="Live chat"><i class="bi bi-chat-dots" aria-hidden="true"></i>Live chat</li>
+      </ul>
     </div>
 
     <section class="landing-hero">
@@ -20189,14 +20226,26 @@ function updateProfilePreview() {
   document.getElementById('profile-progress-fill').style.width = pct + '%';
 }
 
+let pendingProfilePhoto = null;
 function handleProfilePhoto(event) {
   const file = event.target.files?.[0];
   if (!file) return;
   if (!['jpg','jpeg','png','webp'].includes(fileExtension(file.name)) || !file.type.startsWith('image/')) { notify('⚠️ Please upload a JPG, PNG, or WebP image.'); return; }
+  if (file.size > 6 * 1024 * 1024) { notify('⚠️ Please use an image below 6MB.'); return; }
   const reader = new FileReader();
+  pendingProfilePhoto = reader;
+  const failed = () => {
+    if (pendingProfilePhoto !== reader) return;
+    pendingProfilePhoto = null;
+    notify('Could not read that image. Please try another photo.');
+  };
+  reader.onerror = failed;
   reader.onload = () => {
     const img = new Image();
+    img.onerror = failed;
     img.onload = () => {
+      if (pendingProfilePhoto !== reader) return;
+      pendingProfilePhoto = null;
       const canvas = document.createElement('canvas');
       const size = 420;
       canvas.width = size; canvas.height = size;
@@ -20207,6 +20256,7 @@ function handleProfilePhoto(event) {
       ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
       _profilePhotoData = canvas.toDataURL('image/jpeg', 0.78);
       updateProfilePreview();
+      notify('Photo ready. Click Save Profile to keep it.');
     };
     img.src = reader.result;
   };
@@ -20214,6 +20264,7 @@ function handleProfilePhoto(event) {
 }
 
 function removeProfilePhoto() {
+  pendingProfilePhoto = null;
   _profilePhotoData = '';
   const input = document.getElementById('profile-photo-input');
   if (input) input.value = '';
@@ -20397,6 +20448,7 @@ async function renderProfilePage() {
 
 async function saveProfile() {
   if (!currentUser?.email) return;
+  if (pendingProfilePhoto) { notify('Please wait for the photo preview before saving.'); return; }
   const profile = collectProfileForm();
   if (!profile.name.trim()) { notify('⚠️ Please enter your name.'); return; }
 
@@ -24495,48 +24547,6 @@ setAvatarBox = function(id, profile, name) {
   jwSetAvatarElement(document.getElementById(id), profile?.photo, name || profile?.name || currentUser?.name, currentUser?.email);
 };
 
-// Keep the full image visible while compressing it small enough to save reliably in profile JSON/localStorage.
-handleProfilePhoto = function(event) {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  if (!['jpg','jpeg','png','webp'].includes(fileExtension(file.name)) || !file.type.startsWith('image/')) {
-    notify('⚠️ Please upload a JPG, PNG, or WebP image.');
-    return;
-  }
-  if (file.size > 6 * 1024 * 1024) {
-    notify('⚠️ Please use an image below 6MB.');
-    return;
-  }
-
-  const reader = new FileReader();
-  reader.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      const size = 260;
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, size, size);
-
-      // contain instead of crop, so logos/profile photos are not cut off.
-      const scale = Math.min(size / img.width, size / img.height);
-      const drawW = Math.max(1, Math.round(img.width * scale));
-      const drawH = Math.max(1, Math.round(img.height * scale));
-      const dx = Math.round((size - drawW) / 2);
-      const dy = Math.round((size - drawH) / 2);
-      ctx.drawImage(img, dx, dy, drawW, drawH);
-
-      _profilePhotoData = canvas.toDataURL('image/jpeg', 0.72);
-      updateProfilePreview();
-      notify('✓ Profile image ready. Click Save Profile to keep it.');
-    };
-    img.onerror = () => notify('❌ Could not read that image. Try a different JPG or PNG.');
-    img.src = reader.result;
-  };
-  reader.readAsDataURL(file);
-};
 
 const _jwPhotoFixUpdateProfilePreview = updateProfilePreview;
 updateProfilePreview = function() {
@@ -26418,190 +26428,6 @@ renderStudentDashboard = function() {
 
 
 
-// ── Profile image circle fill and square-crop automation.
-(function profileImageCircleFillFix() {
-  function applyAvatarFill() {
-    const selectors = [
-      '.profile-avatar img',
-      '.profile-photo img',
-      '.profile-image img',
-      '.avatar img',
-      '.user-avatar img',
-      '.sidebar-avatar img',
-      '.profile-preview img',
-      '.profile-image-preview img',
-      '#profile-avatar img',
-      '#profile-photo img',
-      '#profile-image img',
-      '#profile-preview img',
-      'img.profile-avatar',
-      'img.profile-photo',
-      'img.profile-image',
-      'img.user-avatar',
-      'img.sidebar-avatar'
-    ];
-
-    document.querySelectorAll(selectors.join(',')).forEach(img => {
-      img.style.width = '100%';
-      img.style.height = '100%';
-      img.style.objectFit = 'cover';
-      img.style.objectPosition = 'center center';
-      img.style.borderRadius = '50%';
-      img.style.display = 'block';
-      img.style.background = 'transparent';
-    });
-
-    document.querySelectorAll('.profile-avatar,.profile-photo,.profile-image,.avatar,.user-avatar,.sidebar-avatar,.profile-preview,.profile-image-preview,#profile-avatar,#profile-photo,#profile-image,#profile-preview').forEach(box => {
-      box.style.overflow = 'hidden';
-      box.style.borderRadius = '50%';
-    });
-  }
-
-  async function squareCropImageFile(file, size = 480, quality = 0.86) {
-    if (!file || !file.type || !file.type.startsWith('image/')) return null;
-
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-
-    const img = await new Promise((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => resolve(image);
-      image.onerror = reject;
-      image.src = dataUrl;
-    });
-
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-
-    const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
-    const sx = ((img.naturalWidth || img.width) - side) / 2;
-    const sy = ((img.naturalHeight || img.height) - side) / 2;
-
-    ctx.clearRect(0, 0, size, size);
-    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-
-    return canvas.toDataURL('image/jpeg', quality);
-  }
-
-  function setProfileImageEverywhere(dataUrl) {
-    if (!dataUrl) return;
-    document.querySelectorAll('.profile-avatar img,.profile-photo img,.profile-image img,.avatar img,.user-avatar img,.sidebar-avatar img,.profile-preview img,.profile-image-preview img,#profile-avatar img,#profile-photo img,#profile-image img,#profile-preview img').forEach(img => {
-      img.src = dataUrl;
-    });
-    applyAvatarFill();
-  }
-
-  function interceptProfileImageUploads() {
-    document.querySelectorAll('input[type="file"]').forEach(input => {
-      const id = (input.id || '').toLowerCase();
-      const name = (input.name || '').toLowerCase();
-      const accept = (input.getAttribute('accept') || '').toLowerCase();
-      const labelText = (input.closest('.form-group')?.textContent || input.parentElement?.textContent || '').toLowerCase();
-      const looksLikeProfileImage =
-        id.includes('profile') ||
-        id.includes('avatar') ||
-        name.includes('profile') ||
-        name.includes('avatar') ||
-        (accept.includes('image') && labelText.includes('profile'));
-
-      if (!looksLikeProfileImage || input.dataset.avatarCropFixed === '1') return;
-      input.dataset.avatarCropFixed = '1';
-
-      input.addEventListener('change', async () => {
-        const file = input.files && input.files[0];
-        if (!file || !file.type.startsWith('image/')) return;
-        try {
-          const cropped = await squareCropImageFile(file);
-          if (!cropped) return;
-
-          // Store for existing save-profile functions to pick up if they use globals/local profile fields.
-          window.__jwLatestProfileImageData = cropped;
-          try {
-            if (currentUser) {
-              currentUser.profile_image = cropped;
-              currentUser.avatar = cropped;
-              currentUser.profile = {
-                ...(currentUser.profile || {}),
-                profile_image: cropped,
-                avatar: cropped
-              };
-            }
-          } catch {}
-
-          setProfileImageEverywhere(cropped);
-        } catch (err) {
-          console.warn('Profile image square crop failed, using CSS cover only.', err);
-          applyAvatarFill();
-        }
-      });
-    });
-  }
-
-  function patchProfileSavePayloads() {
-    if (typeof saveProfile === 'function' && !saveProfile.__jwAvatarPatch) {
-      const original = saveProfile;
-      saveProfile = async function() {
-        if (window.__jwLatestProfileImageData && currentUser) {
-          currentUser.profile_image = window.__jwLatestProfileImageData;
-          currentUser.avatar = window.__jwLatestProfileImageData;
-          currentUser.profile = {
-            ...(currentUser.profile || {}),
-            profile_image: window.__jwLatestProfileImageData,
-            avatar: window.__jwLatestProfileImageData
-          };
-        }
-        const result = await original.apply(this, arguments);
-        applyAvatarFill();
-        return result;
-      };
-      saveProfile.__jwAvatarPatch = true;
-    }
-
-    if (typeof saveUserProfile === 'function' && !saveUserProfile.__jwAvatarPatch) {
-      const original = saveUserProfile;
-      saveUserProfile = async function() {
-        if (window.__jwLatestProfileImageData && currentUser) {
-          currentUser.profile_image = window.__jwLatestProfileImageData;
-          currentUser.avatar = window.__jwLatestProfileImageData;
-          currentUser.profile = {
-            ...(currentUser.profile || {}),
-            profile_image: window.__jwLatestProfileImageData,
-            avatar: window.__jwLatestProfileImageData
-          };
-        }
-        const result = await original.apply(this, arguments);
-        applyAvatarFill();
-        return result;
-      };
-      saveUserProfile.__jwAvatarPatch = true;
-    }
-  }
-
-  function boot() {
-    applyAvatarFill();
-    interceptProfileImageUploads();
-    patchProfileSavePayloads();
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
-
-  document.addEventListener('change', e => {
-    if (e.target && e.target.matches && e.target.matches('input[type="file"]')) {
-      setTimeout(boot, 80);
-    }
-  });
-
-  setTimeout(boot, 400);
-  setTimeout(boot, 1200);
-  setInterval(applyAvatarFill, 2500);
-})();
 
 
 
