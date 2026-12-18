@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import {verifiedState,callback} from '../lib/payments.js';
 import email,{notice} from '../api/order-email.js';
 import checkout from '../api/pesapal-stk.js';
+import {readFileSync} from 'node:fs';
+
+test('admin deep links can render before session boot finishes',()=>{
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const boot=html.indexOf('(function init()');
+  const operations=html.indexOf('<script src="/assets/operations.js"></script>');
+  assert.ok(operations>=0 && operations<boot);
+  assert.match(html.slice(0,boot),/function jwPromiseTimeout\(/);
+});
 
 const row={reference:'JW-ORD-test',tracking:'one',currency:'KES',amount:200};
 const tx={merchant_reference:row.reference,status_code:1,payment_status_description:'Completed',currency:'KES',amount:'200.00'};

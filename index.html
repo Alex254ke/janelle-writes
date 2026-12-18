@@ -14769,7 +14769,18 @@ body.dark-mode .jw-live-indicator {
   </a>
 </aside>
 
+<link rel="stylesheet" href="/assets/operations.css">
+<script src="/assets/operations.js"></script>
 <script>
+// Session restoration can navigate to an operations page synchronously.
+// Keep shared helpers available to classic scripts before init runs.
+function jwPromiseTimeout(promise, ms, label = 'Request') {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { timer=setTimeout(() => reject(new Error(label + ' timed out')), ms); })
+  ]).finally(() => clearTimeout(timer));
+}
 // ══════════════════════════════════════════════════════
 //  SUPABASE CONFIG — paste your values from:
 //  Supabase Dashboard → Project Settings → API
@@ -36337,8 +36348,6 @@ if (document.readyState === 'loading') {
 }
 </script>
 
-<link rel="stylesheet" href="/assets/operations.css">
-<script src="/assets/operations.js"></script>
 <script src="assets/landing-refresh.js"></script>
 <script src="assets/employer-task-form.js"></script>
 <script type="module" src="assets/writer-bidding.js"></script>
