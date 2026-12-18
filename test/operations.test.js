@@ -16,6 +16,13 @@ test('admin deep links can render before session boot finishes',()=>{
 const row={reference:'JW-ORD-test',tracking:'one',currency:'KES',amount:200};
 const tx={merchant_reference:row.reference,status_code:1,payment_status_description:'Completed',currency:'KES',amount:'200.00'};
 import {runInNewContext} from 'node:vm';
+test('employer order rows can call the price formatter outside the module',()=>{
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const start=html.indexOf('function taskVisibleAmountText(t)');
+  assert.ok(start>0 && start<html.indexOf('function renderEmpTasks()'));
+  const amount=runInNewContext(html.slice(start,html.indexOf('\n}',start)+2)+';taskVisibleAmountText',{currentUser:{role:'employer'}});
+  assert.equal(amount({total:1500}),'KES 1,500');
+});
 test('historical invoices separate currencies and flag missing prices',()=>{
   const src=readFileSync(new URL('../assets/operations.js',import.meta.url),'utf8');
   const format=runInNewContext(src+';opsCharges');

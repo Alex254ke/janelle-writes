@@ -18812,7 +18812,7 @@ function previousWritersForEmployer() {
   const map = new Map();
 
   tasks
-    .filter(t => t.posted_by === currentUser.email && t.taken_by)
+    .filter(t => sameEmail(t.posted_by,currentUser.email) && t.taken_by)
     .forEach(t => {
       const email = String(t.taken_by || '').toLowerCase();
       if (!email) return;
@@ -18958,6 +18958,10 @@ async function empPostTask() {
 
   const taskId = nextOrderNum();
   const preferredWriter = selectedPreferredWriter();
+  if (document.getElementById('emp-preferred-writer')?.value && !preferredWriter) {
+    notify('Writer unavailable. Please reselect your writer before posting.');
+    return;
+  }
   let instructionFiles = [];
   try {
     instructionFiles = await storedInstructionFiles(taskId);
@@ -18998,7 +19002,7 @@ async function empPostTask() {
   };
 
   setLoading(true);
-  dbInsertTaskSafe(task).then(saved => {
+  return dbInsertTaskSafe(task).then(saved => {
     setLoading(false);
     upsertLocalTask(saved);
     tasks = dedupeTasks(tasks);
@@ -19091,6 +19095,18 @@ function empSwitchTab(el, filter) {
 }
 
 function empFilterTasks() { renderEmpTasks(); }
+
+function taskVisibleAmountText(t) {
+  if (!t) return '—';
+  if (currentUser?.role === 'student') return studentTaskAmountText(t);
+  try {
+    if (currentUser?.role === 'writer' && typeof isStudentOrder === 'function' && isStudentOrder(t)) {
+      return 'KES ' + (Number(t.pages || 0) * 300).toLocaleString();
+    }
+    if (currentUser?.role === 'writer' && typeof writerPayoutText === 'function') return writerPayoutText(t);
+  } catch {}
+  return 'KES ' + Number(t.total || 0).toLocaleString();
+}
 
 function renderEmpTasks() {
   const mine = myTaskList();
@@ -28381,18 +28397,6 @@ function returnFromTaskDetails(event) {
   }, 180);
 
   return false;
-}
-
-function taskVisibleAmountText(t) {
-  if (!t) return '—';
-  if (currentUser?.role === 'student') return studentTaskAmountText(t);
-  try {
-    if (currentUser?.role === 'writer' && typeof isStudentOrder === 'function' && isStudentOrder(t)) {
-      return 'KES ' + (Number(t.pages || 0) * 300).toLocaleString();
-    }
-    if (currentUser?.role === 'writer' && typeof writerPayoutText === 'function') return writerPayoutText(t);
-  } catch {}
-  return 'KES ' + Number(t.total || 0).toLocaleString();
 }
 
 function taskDetailActionsHtml(t) {
