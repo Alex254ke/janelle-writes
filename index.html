@@ -13089,6 +13089,7 @@ body.dark-mode .jw-live-indicator {
           <input type="password" class="form-input" id="login-password" placeholder="Enter your password" autocomplete="current-password">
         </div>
       </div>
+      <div data-verification="login" style="min-height:1px;margin-bottom:10px"></div>
       <button class="btn btn-primary btn-full" style="margin-top:8px;" onclick="doLogin()">Sign In <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
       <div class="google-auth-separator">Or</div>
       <button type="button" class="google-auth-btn" onclick="startGoogleAuth('login')"><span class="google-auth-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 19.3-8 19.3-20c0-1.2-.1-2.3-.3-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.6 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.5-5.2l-6.2-5.2C29.3 35.1 26.8 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.4-2.3 4.4-4.1 5.6l6.2 5.2c-.4.3 5.9-4.3 5.9-14.8 0-1.2-.1-2.3-.3-3.5z"/></svg></span><span>Login with Google</span></button>
@@ -13108,6 +13109,7 @@ body.dark-mode .jw-live-indicator {
         <input type="email" class="form-input" id="forgot-email" placeholder="you@example.com">
       </div>
       <div id="forgot-result" style="display:none;margin-bottom:16px;padding:14px;background:#e0f5f3;border-radius:9px;font-size:13px;color:var(--teal-dark);border-left:3px solid var(--teal);line-height:1.55;"></div>
+      <div data-verification="recovery" style="min-height:1px;margin-bottom:10px"></div>
       <button class="btn btn-primary btn-full" onclick="doForgotPassword()">Send Reset Link →</button>
       <button type="button" class="auth-return-btn" onclick="showLogin()">Back to sign in</button>
     </div>
@@ -13184,6 +13186,7 @@ body.dark-mode .jw-live-indicator {
         <input type="password" class="form-input" id="signup-password" placeholder="Create a password (minimum 8 characters)">
         <div style="font-size:11px;color:var(--muted);line-height:1.45;">Use at least 8 characters. A mix of letters, numbers, and symbols is recommended.</div>
       </div>
+      <div data-verification="signup" style="min-height:1px;margin-bottom:10px"></div>
       <button class="btn btn-primary btn-full" onclick="doSignup()">Create Account →</button>
       <div class="google-auth-separator">Or</div>
       <button type="button" class="google-auth-btn" onclick="startGoogleAuth('signup')"><span class="google-auth-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 19.3-8 19.3-20c0-1.2-.1-2.3-.3-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.6 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.5-5.2l-6.2-5.2C29.3 35.1 26.8 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.4-2.3 4.4-4.1 5.6l6.2 5.2c-.4.3 5.9-4.3 5.9-14.8 0-1.2-.1-2.3-.3-3.5z"/></svg></span><span>Sign up with Google</span></button>
@@ -13218,6 +13221,7 @@ body.dark-mode .jw-live-indicator {
       <div class="otp-countdown" id="otp-countdown">Code expires in <strong id="otp-timer">10:00</strong></div>
 
       <button class="btn btn-primary btn-full" onclick="verify2FA()" id="otp-verify-btn">✓ Verify &amp; Create Account</button>
+      <div data-verification="resend" style="min-height:1px;margin-top:10px"></div>
 
       <div style="display:flex;gap:10px;margin-top:12px;">
         <button class="btn btn-outline btn-full" style="font-size:12px;" onclick="resend2FA()" id="otp-resend-btn">🔄 Resend Code</button>
@@ -15657,6 +15661,43 @@ function pendingSignupProfileForEmail(email) {
   }
 }
 
+const authWidgets = new Map();
+function mountAuthWidget(element) {
+  const action = element.dataset.verification;
+  if (!window.turnstile || authWidgets.has(action) || !element.getClientRects().length) return;
+  const id = window.turnstile.render(element, {
+    sitekey: '0x4AAAAAAG1j8NqwHAwpyZMh',
+    action, size: element.clientWidth < 300 ? 'compact' : 'flexible',
+    'refresh-expired': 'auto',
+    'error-callback': () => {
+      notify('Verification failed. Check your connection and allow challenges.cloudflare.com.');
+      return true;
+    }
+  });
+  authWidgets.set(action, { id, busy:false });
+}
+window.jwTurnstileReady = () => document.querySelectorAll('[data-verification]').forEach(mountAuthWidget);
+const authWidgetObserver = new IntersectionObserver(entries => {
+  for (const entry of entries) if (entry.isIntersecting) mountAuthWidget(entry.target);
+});
+document.querySelectorAll('[data-verification]').forEach(el => authWidgetObserver.observe(el));
+
+async function verifiedAuth(action, submit) {
+  const widget = authWidgets.get(action);
+  const error = { message:'Complete the security check and try again.', code:'captcha_failed' };
+  if (!window.turnstile) return { error:{ ...error, message:'Security check unavailable. Allow challenges.cloudflare.com and reload.' } };
+  if (!widget || widget.busy) return { error };
+  const token = window.turnstile.getResponse(widget.id);
+  if (!token) return { error };
+  widget.busy = true;
+  try {
+    return await submit(token);
+  } finally {
+    widget.busy = false;
+    window.turnstile.reset(widget.id);
+  }
+}
+
 async function doLogin() {
   const email = document.getElementById('login-email').value.trim().toLowerCase();
   const pass  = document.getElementById('login-password').value;
@@ -15664,8 +15705,10 @@ async function doLogin() {
 
   setLoading(true);
   try {
-    const { data, error } = await _sb.auth.signInWithPassword({ email, password: pass });
+    const { data, error } = await verifiedAuth('login', captchaToken =>
+      _sb.auth.signInWithPassword({ email, password: pass, options: { captchaToken } }));
     setLoading(false);
+    if (error?.code === 'captcha_failed') return notify(error.message);
 
     if (error || !data?.session) {
       notify('❌ Invalid login details. If your account existed before the security upgrade, create a new secure login using the same email or use Google sign-in with the same email.');
@@ -15719,14 +15762,15 @@ async function doSignup() {
 
   setLoading(true);
   try {
-    const { data, error } = await _sb.auth.signUp({
+    const { data, error } = await verifiedAuth('signup', captchaToken => _sb.auth.signUp({
       email,
       password: pass,
       options: {
+        captchaToken,
         emailRedirectTo: googleRedirectUrl(),
         data: { name, role: _selectedRole, ...extraProfile }
       }
-    });
+    }));
 
     setLoading(false);
 
@@ -15857,11 +15901,11 @@ async function resend2FA() {
   if (!_pending2FA) { cancel2FA(); return; }
 
   try {
-    const { error } = await _sb.auth.resend({
+    const { error } = await verifiedAuth('resend', captchaToken => _sb.auth.resend({
       type: 'signup',
       email: _pending2FA.email,
-      options: { emailRedirectTo: googleRedirectUrl() }
-    });
+      options: { captchaToken, emailRedirectTo: googleRedirectUrl() }
+    }));
 
     if (error) {
       notify('❌ Could not resend: ' + error.message);
@@ -16167,9 +16211,10 @@ async function doForgotPassword() {
     localStorage.setItem('jw_password_recovery_pending', '1');
     localStorage.setItem('jw_password_recovery_email', email);
 
-    const { error } = await _sb.auth.resetPasswordForEmail(email, {
+    const { error } = await verifiedAuth('recovery', captchaToken => _sb.auth.resetPasswordForEmail(email, {
+      captchaToken,
       redirectTo: recoveryRedirectUrl()
-    });
+    }));
 
     setLoading(false);
 
@@ -25776,6 +25821,7 @@ updateBadges = function() {
 </script>
 
 <!-- Vercel Speed Insights -->
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=jwTurnstileReady&amp;render=explicit" async defer></script>
 <script type="module">
   import { injectSpeedInsights } from 'https://cdn.jsdelivr.net/npm/@vercel/speed-insights@2.0.0/+esm';
   injectSpeedInsights();
