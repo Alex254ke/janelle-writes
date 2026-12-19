@@ -14097,7 +14097,13 @@ body.dark-mode .jw-live-indicator {
 
   <!-- WRITER: MY TASKS -->
   <div class="page content" id="page-writer-tasks">
-    <div class="section-header"><div class="section-title">My <span>Tasks</span></div></div>
+    <div class="section-header">
+      <div><div class="section-title">My <span>Tasks</span></div>
+        <span id="writer-task-count" role="status"></span></div>
+      <label class="studio-search"><i class="bi bi-search" aria-hidden="true"></i>
+        <input type="search" id="writer-task-search" placeholder="Search tasks or employer" aria-label="Search tasks by order number, subject or employer" oninput="renderWriterTasks()">
+      </label>
+    </div>
     <div class="tabs">
       <button type="button" class="tab active" onclick="writerSwitchTab(this,'all')">All</button>
       <button type="button" class="tab" onclick="writerSwitchTab(this,'progress')">In Progress</button>
@@ -14160,7 +14166,8 @@ body.dark-mode .jw-live-indicator {
 
   <!-- WRITER: REVISIONS -->
   <div class="page content" id="page-writer-revisions">
-    <div class="section-header"><div class="section-title">Tasks for <span>Revision</span></div></div>
+    <div class="section-header"><div><div class="section-title">Tasks for <span>Revision</span></div>
+      <p>Review feedback and submit the updated work on the same order.</p></div></div>
     <div id="revision-list">
       <div class="empty-state"><div class="empty-icon">🎉</div><p>No revisions right now — great work!</p></div>
     </div>
@@ -14758,6 +14765,7 @@ body.dark-mode .jw-live-indicator {
 <link rel="stylesheet" href="/assets/studio.css?v=2">
 <link rel="stylesheet" href="/assets/notification-studio.css?v=1">
 <link rel="stylesheet" href="/assets/workspace-fit.css?v=1">
+<link rel="stylesheet" href="/assets/sidebar-studio.css?v=1" media="screen">
 <script defer src="/assets/chat-viewport.js?v=1"></script>
 <script src="/assets/bid-chat.js"></script>
 <script>
@@ -19538,8 +19546,8 @@ function renderRevisions() {
     <div class="revision-card">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;">
         <div>
-          <div style="font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:700;color:var(--ink);">${t.id} — ${t.subject}</div>
-          <div style="font-size:12px;color:var(--muted);margin-top:4px;">${t.level} · ${t.style} · ${t.pages} pages · <span style="color:var(--rust);">Due: ${fmtDate(t.deadline)}</span></div>
+          <h2>${esc(t.id)} · ${esc(t.subject || 'Untitled')}</h2>
+          <div class="revision-meta">${esc(t.level)} · ${esc(t.style)} · ${esc(t.pages)} pages · <strong>Due: ${fmtDate(t.deadline)}</strong></div>
         </div>
         <div class="badge badge-revision" style="flex-shrink:0;"><span class="dot"></span>Revision</div>
       </div>
@@ -19547,13 +19555,14 @@ function renderRevisions() {
         <div class="revision-banner-icon">🔄</div>
         <div>
           <div class="revision-banner-title">Employer Feedback</div>
-          <div class="revision-banner-sub" style="font-size:13px;">${t.revision_notes}</div>
+          <div class="revision-banner-sub">${esc(t.revision_notes || 'Check the order for revision instructions.')}</div>
         </div>
       </div>
       ${t.revision_at ? `<div style="font-size:11px;color:var(--muted);margin-bottom:12px;">Sent back: ${fmtDate(t.revision_at)}</div>` : ''}
       <div style="font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:700;color:var(--teal-dark);margin-bottom:14px;">KES ${t.total.toLocaleString()}</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button class="btn btn-primary btn-sm" onclick="startRevision('${t.id}')">✍️ Start Revision</button>
+        <button class="btn btn-primary btn-sm" data-order-id="${esc(t.id)}" onclick="startRevision(this.dataset.orderId)"><i class="bi bi-pencil-square" aria-hidden="true"></i> Start Revision</button>
+        <button class="btn btn-outline btn-sm" data-order-id="${esc(t.id)}" onclick="openTaskDetailsPage(this.dataset.orderId,{returnPage:'writer-revisions'})">View order</button>
       </div>
     </div>
   `).join('');
@@ -31382,6 +31391,7 @@ function jwWriterTaskRow(t) {
 
 // My Tasks must use assigned tasks, not strict email equality.
 // Completed filter must include tasks with submitted work even if older status labels differ.
+let writerTaskSearchOwner;
 renderWriterTasks = function() {
   let list = jwWriterAssignedTasks();
 
@@ -31398,6 +31408,21 @@ renderWriterTasks = function() {
 
   const tbody = document.getElementById('writer-tasks-table');
   if (!tbody) return;
+
+  const search = document.getElementById('writer-task-search');
+  if (search && writerTaskSearchOwner !== currentUser?.email) {
+    writerTaskSearchOwner = currentUser?.email;
+    search.value = '';
+  }
+  const query = search?.value.trim().toLowerCase();
+  if (query) list = list.filter(t => [t.id,t.subject,t.posted_by_name].some(value =>
+    String(value || '').toLowerCase().includes(query)));
+  const count = document.getElementById('writer-task-count');
+  if (count) count.textContent = list.length + (list.length === 1 ? ' task' : ' tasks');
+  if (query && !list.length) {
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><p>No matches in this tab. Try another subject or order number.</p></div></td></tr>';
+    return;
+  }
 
   if (!list.length) {
     const message = _writerTaskFilter === 'completed'

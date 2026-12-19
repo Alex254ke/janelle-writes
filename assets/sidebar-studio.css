@@ -1,0 +1,170 @@
+/* Use a single sprite for the workspace. The page sets the illustration and accent. */
+#app-shell .page {
+  --scene:0% 0%; --hue:#8767ff; --art:86px;
+}
+#app-shell :is(#page-writer-revisions,#page-admin-reassign) { --scene:50% 0%; --hue:#ffa928 }
+#app-shell #page-cancelled { --scene:100% 0%; --hue:#ff868d }
+#app-shell :is(#page-disputes,#page-rules,#page-admin-control) { --scene:0% 50%; --hue:#8e79fd }
+#app-shell :is(#page-writer-submit,#page-emp-post) { --scene:50% 50%; --hue:#16cbb0 }
+#app-shell #page-writer-tracker { --scene:100% 50%; --hue:#6995ff }
+#app-shell :is(#page-wallet,#page-writer-payment,#page-emp-payment,#page-writer-earnings,#page-admin-wallet) { --scene:0% 100%; --hue:#1dccae }
+#app-shell :is(#page-fines,#page-invoices,#page-emp-invoice,#page-admin-finance,#page-admin-commission) { --scene:50% 100%; --hue:#eaac3c }
+#app-shell :is(#page-guide,#page-faq) { --scene:100% 100%; --hue:#9572ff }
+#app-shell .main .page:not(.jw-dashboard,#page-writer-available,#page-writer-bids,#page-bid-requests,#page-messages,#page-admin-student-messages,#page-task-details,#page-message-room) > .section-header:first-child,
+#app-shell .main .page :is(.guide-hero,.jw-admin-page-head),
+#app-shell .main .page.ops > div > header {
+  position:relative; isolation:isolate; box-sizing:border-box; gap:14px; min-height:94px;
+  margin:0 0 14px; padding:15px calc(var(--art) + 36px) 15px 20px;
+  border:1px solid var(--depth-edge); border-radius:19px;
+  background:radial-gradient(ellipse at 95% 120%,color-mix(in srgb,var(--hue) 27%,transparent),transparent 62%),
+    linear-gradient(120deg,#3adbc417,#9f70fa12),var(--depth-surface);
+  box-shadow:var(--depth-lift); color:var(--depth-ink);
+  overflow-wrap:anywhere;
+}
+#app-shell .main .page:not(.jw-dashboard,#page-writer-available,#page-writer-bids,#page-bid-requests,#page-messages,#page-admin-student-messages,#page-task-details,#page-message-room) > .section-header:first-child::after,
+#app-shell .main .page :is(.guide-hero,.jw-admin-page-head)::after,
+#app-shell .main .page.ops > div > header::after {
+  content:''; position:absolute; inset:50% 18px auto auto; translate:0 -50%;
+  width:var(--art); height:var(--art); border:0; border-radius:0; pointer-events:none;
+  background:url(sidebar-art.webp) var(--scene)/300% 300% no-repeat;
+  filter:drop-shadow(0 5px 4px #28194622);
+}
+#app-shell .main #page-profile > .section-header::after,
+#app-shell .main #page-admin-users.ops > div > header::after { background:url(studio-writer.webp) center/contain no-repeat }
+#app-shell .main .page:not(.jw-dashboard,#page-messages,#page-admin-student-messages) > .section-header:first-child .section-title,
+#app-shell .main .page :is(.guide-hero,.jw-admin-page-head) h1,
+#app-shell .main .page.ops > div > header h1 {
+  font:750 clamp(23px,2vw,29px)/1.17 'DM Sans',sans-serif; color:var(--depth-ink)!important; letter-spacing:-.04em; margin:0;
+}
+#app-shell .page .section-header .section-title span:not(.admin-badge) { color:var(--depth-violet) }
+#app-shell .main .page :is(.guide-hero,.jw-admin-page-copy) p,
+#app-shell .main .page:not(.jw-dashboard,#page-writer-bids,#page-writer-available) > .section-header:first-child p,
+#app-shell #writer-task-count {
+  display:block; margin:5px 0 0; max-width:72ch; color:color-mix(in srgb,var(--depth-ink) 76%,var(--paper))!important;
+  font:500 13px/1.48 'DM Sans',sans-serif;
+}
+#app-shell .page.ops > div > header small,#app-shell .page .jw-admin-page-head .jw-admin-eyebrow { color:var(--depth-violet)!important }
+#app-shell .main .page .jw-admin-session-badge { color:var(--depth-ink); background:var(--depth-well); border-color:var(--depth-edge) }
+#app-shell .main .page .jw-admin-session-badge :is(strong,small,i) { color:inherit }
+#app-shell .page.ops > div > header button { background:var(--paper); color:var(--depth-violet); border-color:var(--depth-edge) }
+#app-shell .page .studio-search {
+  display:flex; align-items:center; padding:0 13px; gap:9px; margin:0; min-width:0; width:min(45%,360px);
+  color:var(--depth-violet); background:var(--paper); border-radius:14px; border:1px solid var(--depth-edge); box-shadow:var(--depth-inset);
+}
+.studio-search input { min-height:42px; width:100%; min-width:0; border:0; background:transparent; font:500 14px 'DM Sans',sans-serif; color:var(--depth-ink) }
+.studio-search input::placeholder { color:color-mix(in srgb,var(--depth-ink) 67%,var(--paper)) }
+.studio-search:focus-within { outline:2px solid var(--depth-violet); outline-offset:2px }
+.studio-search input:focus { outline:0 }
+#app-shell .main :is(#page-emp-tasks,#page-writer-tasks,#page-disputes) > .tabs {
+  display:flex; flex-wrap:wrap; gap:5px; padding:5px; border:1px solid var(--depth-edge);
+  background:var(--depth-well); box-shadow:var(--depth-inset); border-radius:15px; margin-bottom:14px;
+}
+#app-shell .main :is(#page-emp-tasks,#page-writer-tasks,#page-disputes) > .tabs .tab {
+  display:flex; align-items:center; justify-content:center; gap:5px; border:0; border-radius:11px;
+  color:var(--depth-ink); min-height:38px; padding:7px 10px; margin:0; font-weight:600;
+}
+#app-shell .main :is(#page-emp-tasks,#page-writer-tasks,#page-disputes) > .tabs .tab.active {
+  color:white; background:linear-gradient(150deg,#7556d6,#5036ad); box-shadow:inset 0 2px 2px #ffffff47,0 3px 7px #47359933;
+}
+#app-shell .main .page :is(.revision-card,.guide-card,.tracker-card,.admin-control-card,.profile-form-card,.profile-card-hero,.ops-list,.dispute-guide-card,.writer-earnings-card,.payment-brand-pill,.pesapal-card),
+#app-shell .main .page:not(.jw-dashboard) > .card:not(#invoice-print-area),
+#app-shell .page :is(.wallet-action-grid,.payment-grid) .card {
+  border:1px solid var(--depth-edge); border-radius:18px; box-shadow:var(--depth-lift); background:var(--depth-surface);
+}
+#app-shell .profile-cover { background:radial-gradient(circle at 80% 10%,#9e8dfc,transparent 55%),linear-gradient(130deg,#123956,#523599) }
+#app-shell .main .guide-grid { gap:15px }
+#app-shell .main .guide-card { padding:clamp(16px,2vw,25px) }
+#app-shell .main .guide-card h2,#app-shell #revision-list h2 { font:700 19px/1.35 'DM Sans',sans-serif; color:var(--depth-ink); letter-spacing:-.025em; margin:0 0 8px }
+#app-shell .main .guide-list .check { color:var(--depth-violet); background:var(--depth-well); box-shadow:var(--depth-inset); border-radius:9px }
+#app-shell .page :is(.form-input,.form-select,.search-input,.filter-select,.form-textarea) { box-shadow:var(--depth-inset); border-radius:12px }
+#app-shell .page :is(.form-input,.form-select,.search-input,.filter-select,.form-textarea):focus-visible { outline:2px solid var(--depth-violet); outline-offset:2px }
+#app-shell .page :is(.writer-earnings-card,.admin-control-card,.dispute-guide-card) { color:var(--depth-ink) }
+#app-shell .main .page .empty-state { padding:clamp(22px,5vh,50px) 15px }
+#app-shell :is(#revision-list,#cancelled-orders-wrap,#disputes-list,#fines-wrap,#writer-earnings-wrap) > .empty-state,
+#app-shell #writer-tracker-empty {
+  padding:clamp(20px,5vh,44px) 15px!important; background:var(--depth-surface); color:var(--depth-ink);
+  border:1px solid var(--depth-edge); border-radius:18px; box-shadow:var(--depth-lift);
+}
+#app-shell .page .empty-state .empty-icon { display:inline-grid; place-items:center; background:var(--depth-well); width:54px; height:54px; border-radius:17px; box-shadow:var(--depth-inset); font-size:25px }
+#app-shell #revision-list { display:grid; gap:14px }
+#app-shell #revision-list .revision-card { padding:18px; margin:0; overflow-wrap:anywhere; min-width:0 }
+#revision-list .revision-card > div:first-child { flex-wrap:wrap }
+#revision-list .revision-meta { font-size:13px; color:var(--depth-ink) }
+#revision-list .revision-meta strong { color:var(--attention) }
+#revision-list .revision-banner { border:0; background:var(--depth-well); box-shadow:var(--depth-inset); padding:14px; border-radius:14px }
+#revision-list .revision-banner-title { color:var(--depth-violet) }
+#revision-list .revision-banner-sub { color:var(--depth-ink); white-space:pre-wrap; font-size:14px; line-height:1.55 }
+#app-shell #cancelled-orders-wrap td:nth-child(3) { white-space:pre-wrap; min-width:150px; overflow-wrap:anywhere; line-height:1.5 }
+#app-shell :is(#cancelled-orders-wrap,#page-writer-tasks,#page-emp-tasks) table th { background:#232c50!important; color:#f1f3ff!important }
+#app-shell :is(#cancelled-orders-wrap,#page-writer-tasks,#page-emp-tasks) .order-link { color:var(--depth-violet); font-weight:700 }
+#app-shell :is(#writer-tasks-table,#emp-tasks-table) td:nth-child(2) { font-weight:600; color:var(--depth-ink) }
+#app-shell :is(#writer-tasks-table,#emp-tasks-table) .public-rating-mini { font-weight:400 }
+
+#app-shell .main .page .writer-earnings-card { background:linear-gradient(115deg,#182e46,#44388b); color:white }
+#app-shell #page-emp-post :is(.task-form-section,.task-summary) { box-shadow:var(--depth-lift); border-color:var(--depth-edge) }
+#app-shell .page .payment-brand-strip { gap:10px; margin-bottom:15px }
+#app-shell .page .payment-brand-pill { background:white }
+#app-shell .page .dispute-guide-card { padding:16px 20px; border-inline-start:4px solid var(--depth-violet); margin-bottom:14px }
+#app-shell .page .dispute-guide-card :is(h3,p) { color:var(--depth-ink) }
+#app-shell .main #page-writer-tasks .section-header { flex-direction:row; align-items:center; flex-wrap:wrap }
+#app-shell .main .page .guide-hero { min-height:102px }
+#app-shell #page-disputes .tab { flex:1 }
+@media(max-width:760px) {
+  #app-shell .page { --art:63px }
+  #app-shell .main .page:not(.jw-dashboard,#page-writer-available,#page-writer-bids,#page-bid-requests,#page-messages,#page-admin-student-messages,#page-task-details,#page-message-room) > .section-header:first-child,
+  #app-shell .main .page :is(.guide-hero,.jw-admin-page-head),
+  #app-shell .main .page.ops > div > header {
+    padding:14px; padding-inline-end:86px; gap:10px; min-height:78px; align-items:flex-start; flex-direction:column;
+  }
+  #app-shell .main #page-writer-tasks.page > .section-header:first-child { padding-right:14px }
+  #app-shell .main #page-writer-tasks.page > .section-header:first-child::after { top:39px }
+  #app-shell .main .page .studio-search { width:100% }
+  #app-shell .main #page-writer-tasks > .tabs .tab,
+  #app-shell .main #page-emp-tasks > .tabs .tab { flex:1 1 28%; padding:6px 3px; min-width:0; font-size:12px }
+  #app-shell .main #page-writer-tasks > .tabs .tab:nth-child(n+4) { flex-basis:42% }
+  #app-shell .studio-search input { font-size:16px }
+  #app-shell .main .page .payment-grid { grid-template-columns:minmax(0,1fr)!important; gap:14px!important }
+  #app-shell .page .guide-grid { grid-template-columns:minmax(0,1fr) }
+  #app-shell .page .guide-list li { overflow-wrap:anywhere }
+  #app-shell .main .page .table-wrap:has(#writer-tasks-table,#emp-tasks-table),
+  #app-shell .main #cancelled-orders-wrap > .card { background:transparent!important; border:0; box-shadow:none; overflow:visible!important }
+  #app-shell :is(#cancelled-orders-wrap,#page-writer-tasks,#page-emp-tasks) :is(table,tbody) {
+    display:block; width:100%; min-width:0!important; background:none;
+  }
+  #app-shell :is(#cancelled-orders-wrap,#page-writer-tasks,#page-emp-tasks) thead {
+    position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;
+  }
+  #app-shell :is(#cancelled-orders-wrap tbody,#writer-tasks-table,#emp-tasks-table) tr {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+    padding:14px; border:1px solid var(--depth-edge)!important; border-radius:16px;
+    background:var(--depth-surface); box-shadow:var(--depth-lift); margin-bottom:12px;
+  }
+  #app-shell :is(#cancelled-orders-wrap,#writer-tasks-table,#emp-tasks-table) tr td {
+    min-width:0; max-width:none!important; padding:0!important; border:0; text-align:left!important;
+    white-space:normal!important; overflow-wrap:anywhere; background:none; font-size:13px;
+  }
+  #app-shell :is(#cancelled-orders-wrap,#writer-tasks-table,#emp-tasks-table) td:is(:first-child,:nth-child(2),:last-child),
+  #app-shell #cancelled-orders-wrap td:nth-child(3), #app-shell #emp-tasks-table td:nth-child(6) { grid-column:1/-1 }
+  #app-shell :is(#cancelled-orders-wrap,#writer-tasks-table,#emp-tasks-table) td:nth-child(2) { font-weight:700; font-size:16px!important }
+  #app-shell :is(#cancelled-orders-wrap,#writer-tasks-table,#emp-tasks-table) td:last-child:not([colspan]) {
+    border-top:1px solid var(--depth-edge); padding-top:10px!important; overflow:visible;
+  }
+  #app-shell :is(#cancelled-orders-wrap,#writer-tasks-table,#emp-tasks-table) td .btn { margin-block:2px; min-height:38px }
+  #app-shell :is(#cancelled-orders-wrap,#writer-tasks-table,#emp-tasks-table) td::before {
+    display:block; font-size:11px; color:var(--depth-violet); margin-bottom:3px; font-weight:600;
+  }
+  :is(#writer-tasks-table,#emp-tasks-table) td:nth-child(3)::before { content:"Style" }
+  #writer-tasks-table td:nth-child(4)::before { content:"Pages" }
+  #writer-tasks-table td:nth-child(5)::before,#emp-tasks-table td:nth-child(4)::before { content:"Deadline" }
+  #writer-tasks-table td:nth-child(6)::before,#emp-tasks-table td:nth-child(5)::before { content:"Status" }
+  #writer-tasks-table td:nth-child(7)::before,#emp-tasks-table td:nth-child(8)::before { content:"Amount" }
+  #emp-tasks-table td:nth-child(6)::before { content:"Writer" }
+  #emp-tasks-table td:nth-child(7)::before { content:"Payment" }
+  #cancelled-orders-wrap td:nth-child(3)::before { content:"Reason" }
+  #cancelled-orders-wrap td:nth-child(4)::before { content:"Fine" }
+  #cancelled-orders-wrap td:nth-child(5)::before { content:"Date" }
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  #app-shell .page :is(.guide-card,.revision-card,.tracker-card,.admin-control-card) { transition:box-shadow .2s,border-color .2s }
+  #app-shell .page :is(.guide-card,.revision-card,.tracker-card,.admin-control-card):hover { border-color:var(--hue); box-shadow:0 8px 22px #3526751c }
+}
