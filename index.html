@@ -13855,9 +13855,16 @@ body.dark-mode .jw-live-indicator {
   <div class="page content" id="page-bid-requests">
     <div class="section-header">
       <div>
-        <div class="section-title">Writer <span>Bid Requests</span></div>
-        <p class="text-muted" style="margin-top:4px;">Review writer requests, read bid messages, compare ratings, and assign the best writer to your order.</p>
+        <h1 class="section-title">Writer <span>bid requests</span></h1>
+        <p class="text-muted">Choose an order to compare proposals and review writer profiles.</p>
       </div>
+    </div>
+    <div class="studio-tools">
+      <div class="studio-filters" role="group" aria-label="Filter orders">
+        <button type="button" aria-pressed="true" onclick="filterBidDesk(false)">All orders</button>
+        <button type="button" aria-pressed="false" onclick="filterBidDesk(true)">Ready to assign</button>
+      </div>
+      <input id="bid-desk-search" type="search" aria-label="Search bids by order or subject" placeholder="Search by order or subject" oninput="renderBidRequestsPage()">
     </div>
     <div id="bid-requests-wrap">
       <div class="empty-state"><div class="empty-icon">📝</div><p>Bid requests will appear here.</p></div>
@@ -14248,7 +14255,7 @@ body.dark-mode .jw-live-indicator {
       <div class="jw-message-page-copy">
         <div class="jw-message-eyebrow"><i class="bi bi-chat-heart" aria-hidden="true"></i> Connected workspace</div>
         <h1 class="section-title">Order <span>Messages</span></h1>
-        <p>Every conversation stays connected to its task, deadline, files, and authorized participants.</p>
+        <p>Chat, check deadlines and open files from the same order.</p>
       </div>
       <div class="jw-message-trust">
         <i class="bi bi-shield-lock" aria-hidden="true"></i>
@@ -14790,6 +14797,7 @@ body.dark-mode .jw-live-indicator {
 <link rel="stylesheet" href="/assets/inbox-alerts.css?v=chat3">
 <script src="/assets/inbox-alerts.js"></script>
 <link rel="stylesheet" href="/assets/bid-chat.css">
+<link rel="stylesheet" href="/assets/studio.css?v=1">
 <script src="/assets/bid-chat.js"></script>
 <script>
 // Session restoration can navigate to an operations page synchronously.
@@ -24886,8 +24894,37 @@ function ownerBidRequestsCount() {
 }
 
 function openBidRequestsForTask(taskId = null) {
+  document.getElementById('bid-desk-search').value = '';
+  filterBidDesk(false,false);
   _bidRequestsActiveTaskId = taskId || _bidRequestsActiveTaskId;
   navigate('bid-requests');
+}
+
+// ══════════════════════════════════════════════════════
+//  MOBILE: OPEN SELECTED BID/TASK DETAILS DIRECTLY BELOW CARD
+// ══════════════════════════════════════════════════════
+function isJwMobileView() {
+  return window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
+}
+
+// Reuse one detail node across breakpoints; never duplicate assignment controls.
+function positionBidDetail() {
+  const wrap = document.getElementById('bid-requests-wrap');
+  const detail = wrap?.querySelector('#selected-bid-detail');
+  const card = wrap?.querySelector('.bid-task-card.active');
+  if (!detail || !card) return;
+  const mobile = isJwMobileView();
+  detail.classList.toggle('mobile-inline-bid-detail', mobile);
+  detail.classList.toggle('bid-request-detail-card', !mobile);
+  if (mobile) card.after(detail);
+  else wrap.querySelector('.bid-requests-layout').append(detail);
+}
+window.matchMedia?.('(max-width: 900px)')?.addEventListener?.('change', positionBidDetail);
+
+function filterBidDesk(ready, render = true) {
+  document.querySelectorAll('#page-bid-requests .studio-filters button').forEach((button,i) =>
+    button.setAttribute('aria-pressed', String(ready === (i === 1))));
+  if (render) renderBidRequestsPage();
 }
 
 function renderBidRequestsPage() {
@@ -24899,26 +24936,35 @@ function renderBidRequestsPage() {
     return;
   }
 
-  const list = ownerVisibleBidTasks().sort((a,b) => {
+  const query = document.getElementById('bid-desk-search').value.trim().toLowerCase();
+  const ready = document.querySelector('#page-bid-requests .studio-filters button:last-child').getAttribute('aria-pressed') === 'true';
+  const eligible = t => !t.taken_by && String(t.status || '').toLowerCase() === 'pending' && !isCancelledTask(t) && bidCountForTask(t) > 0 && pendingBidCountForTask(t) > 0;
+  const list = ownerVisibleBidTasks().filter(t =>
+    (!ready || eligible(t)) && (!query || [t.id,t.subject].join(' ').toLowerCase().includes(query))
+  ).sort((a,b) => {
+    const priority = Number(eligible(b)) - Number(eligible(a));
+    if (priority) return priority;
     const bidDiff = bidCountForTask(b) - bidCountForTask(a);
     if (bidDiff) return bidDiff;
     return new Date(b.created_at || b.order_date || 0) - new Date(a.created_at || a.order_date || 0);
   });
 
   if (!list.length) {
-    wrap.innerHTML = `<div class="empty-state"><div class="empty-icon">📝</div><p>No writer bid requests yet.</p><p class="text-muted">When writers request your available orders, their bids will appear here automatically.</p></div>`;
+    wrap.innerHTML = query || ready
+      ? '<div class="empty-state" role="status"><p>No matching orders.</p><button class="btn btn-outline" onclick="openBidRequestsForTask()">Clear filters</button></div>'
+      : '<div class="empty-state"><p>No bids yet. Requests will appear here when writers respond.</p></div>';
     return;
   }
 
   const selected = list.find(t => t.id === _bidRequestsActiveTaskId) || list[0];
   _bidRequestsActiveTaskId = selected.id;
-  const bidCount = bidCountForTask(selected);
+  const previousScroll = wrap.querySelector('.bid-task-list')?.scrollTop || 0;
 
   wrap.innerHTML = `
     <div class="admin-control-grid" style="margin-bottom:18px;">
-      <div class="admin-control-card"><strong>${list.length}</strong><span>Orders With Bid Activity</span></div>
-      <div class="admin-control-card"><strong>${ownerBidRequestsCount()}</strong><span>Total Writer Requests</span></div>
-      <div class="admin-control-card"><strong>${list.filter(t => !t.taken_by && String(t.status || '').toLowerCase() === 'pending' && !isCancelledTask(t) && bidCountForTask(t) > 0).length}</strong><span>Ready To Assign</span></div>
+      <div class="admin-control-card"><strong>${list.length}</strong><span>Orders</span></div>
+      <div class="admin-control-card"><strong>${list.reduce((sum,t)=>sum+bidCountForTask(t),0)}</strong><span>Bids</span></div>
+      <div class="admin-control-card"><strong>${list.filter(eligible).length}</strong><span>Ready To Assign</span></div>
     </div>
 
     <div class="bid-requests-layout">
@@ -24927,7 +24973,7 @@ function renderBidRequestsPage() {
           const count = bidCountForTask(t);
           const pending = pendingBidCountForTask(t);
           const active = t.id === selected.id ? 'active' : '';
-          return `<div class="bid-task-card ${active}" onclick="selectBidRequestTask('${escJS(t.id)}')">
+          return `<div class="bid-task-card ${active}" role="button" tabindex="0" aria-pressed="${!!active}" data-order="${esc(t.id)}" onclick="selectBidRequestTask(this.dataset.order)">
             <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;">
               <div>
                 <div class="bid-task-id">${esc(t.id)}</div>
@@ -24952,24 +24998,24 @@ function renderBidRequestsPage() {
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${bidCountBadgeHtml(selected)}
             <button class="btn btn-outline btn-sm" onclick="empViewTask('${escJS(selected.id)}')">Open Full Task</button>
           </div>
         </div>
         ${renderEmployerBidPanel(selected)}
-        ${bidCount === 0 ? `<div class="empty-state" style="padding:26px;"><div class="empty-icon">⌛</div><p>No writer has submitted a bid for this task yet.</p></div>` : ''}
       </div>
     </div>
   `;
 
-  setTimeout(() => {
-    document.getElementById('selected-bid-detail')?.classList.add('bid-alert-highlight');
-  }, 40);
+  positionBidDetail();
+  wrap.querySelector('.bid-task-list').scrollTop = previousScroll;
 }
 
 function selectBidRequestTask(taskId) {
   _bidRequestsActiveTaskId = taskId;
   renderBidRequestsPage();
+  const card = document.querySelector('#bid-requests-wrap .bid-task-card.active');
+  card?.focus({preventScroll:true});
+  if (isJwMobileView()) card?.scrollIntoView({block:'start'});
 }
 
 function addBidRequestsSidebarTab() {
@@ -25074,7 +25120,6 @@ function notifyBidReceived(task, newBid, delta = 1) {
   // Keep the on-screen bid tab and task list fresh.
   updateBidRequestsBadge();
   if (document.getElementById('page-bid-requests')?.classList.contains('active')) {
-    _bidRequestsActiveTaskId = task.id;
     renderBidRequestsPage();
   }
   if (document.getElementById('page-emp-tasks')?.classList.contains('active')) {
@@ -26228,79 +26273,6 @@ renderStudentDashboard = function() {
 
 
 
-// ══════════════════════════════════════════════════════
-//  MOBILE: OPEN SELECTED BID/TASK DETAILS DIRECTLY BELOW CARD
-// ══════════════════════════════════════════════════════
-function isJwMobileView() {
-  return window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
-}
-
-function mobileInlineBidDetailHtml(t) {
-  if (!t) return '';
-  const bidCount = bidCountForTask(t);
-  return `
-    <div class="mobile-inline-bid-detail" data-mobile-inline-bid-detail="${esc(t.id)}">
-      <div class="bid-request-detail-head">
-        <div>
-          <div class="bid-request-detail-title">${esc(t.id)} — ${esc(t.subject || 'Order')}</div>
-          <div class="text-muted" style="font-size:13px;line-height:1.55;margin-top:4px;">
-            ${Number(t.pages || 0)} page${Number(t.pages || 0) === 1 ? '' : 's'} · ${esc(t.level || '')} · ${esc(t.style || '')} · Due ${fmtDate(t.deadline)}
-          </div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          ${bidCountBadgeHtml(t)}
-          <button class="btn btn-outline btn-sm" onclick="empViewTask('${escJS(t.id)}')">Open Full Task</button>
-        </div>
-      </div>
-      ${renderEmployerBidPanel(t)}
-      ${bidCount === 0 ? `<div class="empty-state" style="padding:22px;"><div class="empty-icon">⌛</div><p>No writer has submitted a bid for this task yet.</p></div>` : ''}
-    </div>
-  `;
-}
-
-function placeMobileBidDetailsUnderSelectedTask() {
-  const wrap = document.getElementById('bid-requests-wrap');
-  if (!wrap || !isJwMobileView()) return;
-
-  wrap.querySelectorAll('.mobile-inline-bid-detail').forEach(el => el.remove());
-
-  const selected = getTaskById(_bidRequestsActiveTaskId);
-  if (!selected) return;
-
-  const activeCard = wrap.querySelector('.bid-task-card.active');
-  if (!activeCard) return;
-
-  activeCard.insertAdjacentHTML('afterend', mobileInlineBidDetailHtml(selected));
-
-  setTimeout(() => {
-    try {
-      activeCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch {}
-  }, 60);
-}
-
-if (typeof renderBidRequestsPage === 'function') {
-  const _jwMobileInlineOrigRenderBidRequestsPage = renderBidRequestsPage;
-  renderBidRequestsPage = function() {
-    _jwMobileInlineOrigRenderBidRequestsPage();
-    placeMobileBidDetailsUnderSelectedTask();
-  };
-}
-
-if (typeof selectBidRequestTask === 'function') {
-  const _jwMobileInlineOrigSelectBidRequestTask = selectBidRequestTask;
-  selectBidRequestTask = function(taskId) {
-    _bidRequestsActiveTaskId = taskId;
-    renderBidRequestsPage();
-    placeMobileBidDetailsUnderSelectedTask();
-  };
-}
-
-window.addEventListener('resize', () => {
-  if (document.getElementById('page-bid-requests')?.classList.contains('active')) {
-    renderBidRequestsPage();
-  }
-});
 
 
 
@@ -33340,7 +33312,7 @@ renderEmployerBidPanel = function(t) {
       return `<div class="bid-card">
         <div class="bid-card-top">
           <div>
-            <div class="bid-writer-name">${esc(b.writer_name || b.writer_email)}</div>
+            <div class="bid-writer-name"><span class="studio-initial" aria-hidden="true">${esc((b.writer_name || b.writer_email || 'W').trim().slice(0,1).toUpperCase())}</span>${esc(b.writer_name || b.writer_email)}</div>
             <div style="font-size:12px;color:var(--muted);margin-top:4px;">Requested ${b.at ? fmtDate(b.at) : 'recently'}</div>
           </div>
           <div>${selected ? '<span class="bid-status-pill bid-status-selected">Assigned</span>' : bidStatusHtml(b.status)}</div>
@@ -34674,6 +34646,13 @@ function jwFocusMessageContext(scope = 'standard') {
   rail.classList.add('jw-context-highlight');
 }
 
+document.addEventListener('keydown', event => {
+  if (!['Enter',' '].includes(event.key) || event.defaultPrevented || event.repeat) return;
+  if (!event.target.matches?.('.bid-task-card,.message-conversation-card')) return;
+  event.preventDefault();
+  event.target.click();
+});
+
 function jwEnhanceMessageCards(scope = 'standard') {
   const cfg = jwMessageScopeConfig(scope);
   if (!cfg.list) return;
@@ -34681,7 +34660,14 @@ function jwEnhanceMessageCards(scope = 'standard') {
   const cards = Array.from(cfg.list.querySelectorAll('.message-conversation-card'));
   cards.forEach(card => {
     if (!card.querySelector('.jw-conversation-avatar')) {
-      card.insertAdjacentHTML('afterbegin', '<span class="jw-conversation-avatar" aria-hidden="true"><i class="bi bi-chat-dots"></i></span>');
+      const name = card.querySelector('.message-conversation-meta')?.textContent?.split(' · ')[0].replace(/^(With |Student: )/, '');
+      const avatar = document.createElement('span');
+      avatar.className = 'jw-conversation-avatar';
+      avatar.setAttribute('aria-hidden','true');
+      avatar.textContent = jwMessageInitials(name);
+      card.prepend(avatar);
+      card.setAttribute('role','button');
+      card.tabIndex = 0;
     }
     const badge = card.querySelector('.message-unread-badge');
     const unread = Number.parseInt(String(badge?.textContent || '0').replace(/\D/g, ''), 10) || 0;
@@ -34690,6 +34676,11 @@ function jwEnhanceMessageCards(scope = 'standard') {
   });
 
   if (cfg.count) cfg.count.textContent = String(cards.length);
+  const unreadCount = cards.filter(card => card.dataset.unread === 'true').length;
+  document.querySelectorAll(`.jw-message-filter[data-message-scope="${scope}"]`).forEach(button => {
+    button.setAttribute('aria-pressed', String(button.classList.contains('active')));
+    if (button.dataset.filter === 'unread') button.textContent = unreadCount ? 'Unread (' + unreadCount + ')' : 'Unread';
+  });
   jwEnhanceMessagePanel(scope);
   jwApplyMessageFilters(scope);
 }
@@ -34730,6 +34721,7 @@ function jwSetMessageFilter(button) {
   JW_MESSAGE_FILTER_STATE[scope] = filter;
   document.querySelectorAll(`.jw-message-filter[data-message-scope="${scope}"]`).forEach(item => {
     item.classList.toggle('active', item === button);
+    item.setAttribute('aria-pressed',String(item === button));
   });
   jwApplyMessageFilters(scope);
 }

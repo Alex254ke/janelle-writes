@@ -1,0 +1,164 @@
+/* Studio: cool ceramic surfaces with a violet action colour. */
+body {
+  --st-surface:#f7f8ff; --st-raised:#fff; --st-well:#ebedf8; --st-ink:#20233e;
+  --st-muted:#55607a; --st-accent:#5341b7; --st-edge:#dce0ef; --st-light:#ffffffef;
+  --st-glow:#e4deff; --st-shade:#41467925;
+  --st-lift:inset 0 1px 1px var(--st-light),0 2px 3px var(--st-shade),0 10px 23px -8px var(--st-shade);
+  --st-inset:inset 2px 3px 6px var(--st-shade),0 1px var(--st-light);
+  --st-button:linear-gradient(155deg,#7360e0,#5137b9 75%);
+}
+body.dark-mode {
+  --st-surface:#1c2236; --st-raised:#282e48; --st-well:#14192b; --st-ink:#f5f5ff;
+  --st-muted:#c1c8e1; --st-accent:#c5baff; --st-edge:#3c4564; --st-light:#ffffff19;
+  --st-glow:#39315d; --st-shade:#03051665;
+}
+#app-shell :is(#page-messages,#page-admin-student-messages,#page-message-room,#page-bid-requests,#page-writer-bids),dialog.jw-bid-chat {
+  --chat-paper:var(--st-raised); --chat-canvas:linear-gradient(150deg,var(--st-well),var(--st-surface));
+  --chat-out:var(--st-button); --chat-ink:var(--st-ink); --chat-label:var(--st-accent);
+  --bid-surface:var(--st-raised); --bid-soft:var(--st-well); --bid-ink:var(--st-ink);
+  --bid-muted:var(--st-muted); --bid-line:var(--st-edge); --bid-accent:var(--st-accent);
+}
+#app-shell :is(.jw-message-page-head,#page-bid-requests>.section-header,#page-writer-bids>.section-header) {
+  align-items:center; position:relative; padding:18px 175px 18px 24px; min-height:118px;
+  background:url(studio-writer.png) right 6px bottom / 164px auto no-repeat,
+    linear-gradient(110deg,var(--st-surface) 30%,var(--st-glow))!important;
+  border:1px solid var(--st-edge); border-radius:24px; box-shadow:var(--st-lift); margin-bottom:20px;
+}
+#app-shell .jw-message-trust { display:none }
+#app-shell :is(#page-messages,#page-admin-student-messages,#page-bid-requests,#page-writer-bids) .section-title {
+  font:800 clamp(23px,2.2vw,34px)/1.12 'DM Sans',sans-serif; letter-spacing:-.04em; color:var(--st-ink)!important;
+}
+#app-shell :is(.jw-message-page-head,#page-bid-requests,#page-writer-bids) :is(.section-title span:not(.admin-badge),.jw-message-eyebrow,.writer-page-kicker) { color:var(--st-accent)!important }
+#app-shell :is(.jw-message-page-head,#page-bid-requests>.section-header,#page-writer-bids>.section-header) p { margin:6px 0 0; font-size:13px; color:var(--st-muted)!important }
+#app-shell :is(#page-messages,#page-admin-student-messages) .message-shell {
+  gap:12px; overflow:visible; border:none; box-shadow:none; background:none!important;
+}
+#app-shell :is(#page-messages,#page-admin-student-messages,#page-message-room,#page-bid-requests,#page-writer-bids)
+:is(.message-sidebar,.message-panel,.jw-message-context-rail,.message-room-shell,.bid-task-card,#selected-bid-detail,.writer-request-card,.admin-control-card,.writer-bidding-empty) {
+  min-width:0; background:var(--st-surface)!important; border:1px solid var(--st-edge)!important;
+  border-radius:21px; box-shadow:var(--st-lift); color:var(--st-ink)!important;
+}
+#app-shell :is(#page-messages,#page-admin-student-messages) :is(.message-sidebar,.message-panel,.jw-message-context-rail) { padding:14px; overflow:hidden }
+#app-shell :is(#page-messages,#page-admin-student-messages) .jw-message-context-rail { overflow-y:auto }
+#app-shell :is(#page-messages,#page-admin-student-messages) .message-conversation-list { padding:6px 5px 16px; gap:9px }
+#app-shell :is(#page-messages,#page-admin-student-messages) .message-conversation-card:not([hidden]) {
+  grid-template-columns:38px minmax(0,1fr); gap:4px 10px; padding:12px 9px;
+  border-radius:16px; box-shadow:0 1px var(--st-edge); cursor:pointer; min-width:0;
+}
+#app-shell :is(#page-messages,#page-admin-student-messages) .message-conversation-card:not([data-unread=true]):not([hidden]) { background:transparent!important }
+#app-shell :is(#page-messages,#page-admin-student-messages) .message-conversation-card:not([data-unread=true]):is(.active,:hover):not([hidden]),
+#app-shell #page-bid-requests .bid-task-card:is(.active,:hover) {
+  background:linear-gradient(125deg,var(--st-raised),var(--st-glow))!important;
+  border-color:var(--st-accent)!important; box-shadow:var(--st-lift); transform:none;
+}
+#app-shell .message-shell .message-conversation-meta { font-size:11.5px; line-height:1.45; white-space:normal; overflow-wrap:anywhere }
+#app-shell .message-shell .message-conversation-id { font-size:11px }
+#app-shell .message-shell .message-unread-badge.show { background:linear-gradient(#eb385c,#c00934)!important; box-shadow:inset 0 1px 2px #fff9,0 4px 9px #d51d5050 }
+#app-shell :is(.jw-conversation-avatar,.jw-message-person-avatar,.jw-room-contact-avatar,.jw-context-avatar,.studio-initial) {
+  display:grid; place-items:center; flex:none; border-radius:50%; font-weight:800;
+  background:radial-gradient(circle at 32% 15%,#a59aff,#6249c0 55%,#38268a)!important;
+  box-shadow:inset 1px 2px 4px #ffffff75,inset -2px -3px 5px #221c5738,0 5px 9px var(--st-shade);
+  color:white!important; text-shadow:0 1px 3px #1c144777;
+}
+#app-shell :is(.message-conversation-card,.bid-card):nth-child(3n+2) :is(.jw-conversation-avatar,.studio-initial) {
+  background:radial-gradient(circle at 32% 15%,#68e1cd,#107b85 55%,#10445b)!important;
+}
+#app-shell :is(.message-conversation-card,.bid-card):nth-child(3n) :is(.jw-conversation-avatar,.studio-initial) {
+  background:radial-gradient(circle at 32% 15%,#79bbff,#3063c6 55%,#21377b)!important;
+}
+
+#app-shell :is(.studio-tools,.writer-bids-tools) { display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin:16px 0 }
+#app-shell :is(.jw-message-filters,.studio-filters,.writer-bid-filters) {
+  display:flex; gap:4px; border:0; border-radius:16px; background:var(--st-well)!important; padding:5px; box-shadow:var(--st-inset);
+}
+#app-shell :is(.studio-filters,.jw-message-filters,.writer-bid-filters) button {
+  flex:1 0 auto; padding:9px 13px; font:700 13px/1.35 'DM Sans',sans-serif; min-height:40px;
+  background:transparent!important; color:var(--st-muted)!important; border:none; border-radius:12px; cursor:pointer; box-shadow:none;
+}
+#app-shell :is(.studio-filters,.jw-message-filters,.writer-bid-filters) button:is([aria-pressed=true],.active):not(:disabled) {
+  color:var(--st-accent)!important; background:var(--st-raised)!important; box-shadow:var(--st-lift);
+}
+#app-shell :is(#bid-desk-search,#writer-bids-search,.jw-message-search input) {
+  min-height:44px; min-width:0; border-radius:15px; border:1px solid var(--st-edge)!important; box-shadow:var(--st-inset);
+  color:var(--st-ink)!important; background:var(--st-well)!important; font:500 14px/1.4 'DM Sans',sans-serif;
+}
+#app-shell #bid-desk-search { padding:11px 15px; width:min(100%,320px) }
+#app-shell :is(#page-messages,#page-admin-student-messages,#page-message-room) :is(.message-thread,.message-room-thread) {
+  border:none; border-radius:19px; padding:16px 14px 22px; box-shadow:var(--st-inset); gap:15px;
+}
+#app-shell :is(#page-messages,#page-admin-student-messages,#page-message-room) .message-bubble,
+dialog.jw-bid-chat .bid-chat-history article {
+  box-shadow:inset 0 2px 3px var(--st-light),inset 0 -2px 2px var(--st-shade),0 6px 10px -3px var(--st-shade);
+  overflow-wrap:anywhere; padding:12px 16px;
+}
+#app-shell :is(#page-messages,#page-admin-student-messages,#page-message-room) .message-bubble.mine,
+dialog.jw-bid-chat .bid-chat-history article.mine {
+  box-shadow:inset 0 2px 3px #ffffff52,inset 0 -2px 3px #33206b77,0 6px 13px -3px #563ab74d;
+}
+#app-shell :is(#page-messages,#page-admin-student-messages,#page-message-room) :is(.message-composer,.message-room-composer),
+dialog.jw-bid-chat :is(header,form) {
+  padding:10px; background:var(--st-raised)!important; border:1px solid var(--st-edge); border-radius:18px; box-shadow:var(--st-lift);
+}
+#app-shell :is(.message-composer,.message-room-composer) textarea,dialog.jw-bid-chat textarea { background:transparent!important; color:var(--st-ink)!important; font-size:16px }
+#app-shell :is(.message-composer,.message-room-composer,.jw-message-search,.studio-tools,.writer-bids-tools) :is(input,textarea)::placeholder { color:var(--st-muted)!important; opacity:1 }
+#app-shell :is(.jw-message-head-action,.bid-card .btn,.writer-request-actions .btn,.bid-request-detail-head .btn) {
+  border:1px solid var(--st-edge)!important; box-shadow:var(--st-lift); background:var(--st-raised)!important; color:var(--st-accent)!important; border-radius:13px; min-height:41px;
+}
+#app-shell :is(.message-composer,.message-room-composer,.bid-card,.writer-request-actions,.jw-writer-bid-panel) .btn-primary,
+dialog.jw-bid-chat form .btn-primary {
+  border:0!important; background:var(--st-button)!important; color:#fff!important; border-radius:14px;
+  box-shadow:inset 0 2px 3px #ffffff52,0 3px #382497,0 7px 13px #543bb738; min-height:42px;
+}
+dialog.jw-bid-chat { background:var(--st-surface)!important; color:var(--st-ink); padding:9px }
+dialog.jw-bid-chat :is(header small,form small) { color:var(--st-accent) }
+#app-shell :is(#page-bid-requests,#page-writer-bids,#page-messages,#page-admin-student-messages,#page-message-room)
+:is(button,input,textarea,[role=button],summary):focus-visible { outline:3px solid var(--st-accent)!important; outline-offset:2px }
+#app-shell #bid-requests-wrap .admin-control-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+#app-shell #bid-requests-wrap .admin-control-card { display:flex; align-items:center; gap:10px; padding:13px 16px; min-height:0 }
+#app-shell #bid-requests-wrap .admin-control-card strong { color:var(--st-accent)!important; font:800 24px/1.2 'DM Sans',sans-serif }
+#app-shell #bid-requests-wrap .admin-control-card span { font-size:13px; color:var(--st-muted)!important; letter-spacing:0; text-transform:none }
+#app-shell #bid-requests-wrap .bid-requests-layout { grid-template-columns:minmax(225px,32%) minmax(0,1fr); gap:16px; align-items:start }
+#app-shell #bid-requests-wrap .bid-task-list { align-content:start; min-width:0; gap:12px }
+#app-shell #bid-requests-wrap .bid-task-card { scroll-margin-top:90px; padding:15px; overflow-wrap:anywhere }
+#app-shell #selected-bid-detail { padding:clamp(12px,1.5vw,22px); overflow-wrap:anywhere }
+#app-shell #selected-bid-detail .bid-panel { background:transparent!important; border:0; padding:0; box-shadow:none; margin:14px 0 0 }
+#app-shell #selected-bid-detail .bid-owner-strip { display:none }
+#app-shell :is(.bid-request-detail-head,.bid-card-top,.writer-request-actions) { flex-wrap:wrap; gap:10px }
+#app-shell :is(.bid-task-id,.writer-order-reference) { color:var(--st-accent)!important }
+#app-shell :is(.bid-task-subject,.bid-request-detail-title,.bid-writer-name,.jw-message-sidebar-title,.jw-message-panel-head #msg-thread-title,.jw-message-panel-head #admin-student-msg-title) {
+  font:750 16px/1.4 'DM Sans',sans-serif!important; color:var(--st-ink)!important; overflow-wrap:anywhere;
+}
+#app-shell .bid-request-detail-title { font-size:19px!important }
+#app-shell :is(.bid-task-meta,.bid-note,#selected-bid-detail .text-muted,.bid-card-top>div>div:not(.bid-writer-name)) { color:var(--st-muted)!important; line-height:1.6 }
+#app-shell .bid-card { border-radius:19px; padding:16px; background:var(--st-raised)!important; box-shadow:var(--st-lift); border:1px solid var(--st-edge)!important; margin-top:16px }
+#app-shell .studio-initial { width:42px; height:42px; float:left; margin-right:12px }
+#app-shell :is(.bid-message,.writer-request-message,.writer-request-card .writer-order-facts) { background:var(--st-well)!important; color:var(--st-ink)!important; border-radius:14px; border:0; box-shadow:var(--st-inset) }
+#app-shell :is(.bid-message,.writer-request-card .writer-order-facts) { margin:15px 0; padding:15px; line-height:1.6; overflow-wrap:anywhere }
+#app-shell .writer-request-card .writer-order-facts dd { font-size:14px }
+#app-shell .writer-request-card .writer-order-facts div:nth-child(3) dd { color:var(--st-accent); font-weight:800 }
+@media(min-width:901px){
+  #app-shell #bid-requests-wrap .bid-task-list { max-height:74dvh; overflow:auto; padding:4px 8px 18px 4px; scrollbar-width:thin }
+}
+@media(max-width:1339px){
+  #app-shell .jw-message-head-action[data-action=context] { display:none }
+}
+@media(max-width:1024px){
+  #app-shell :is(.jw-message-page-head,#page-bid-requests>.section-header,#page-writer-bids>.section-header) { padding:16px 116px 16px 16px; background-size:118px auto,cover!important; background-position:right center,center!important; min-height:90px; gap:10px }
+  #app-shell #page-writer-bids>.section-header { flex-wrap:wrap }
+  #app-shell #bid-requests-wrap .admin-control-card { flex-direction:column; justify-content:center; text-align:center; gap:3px; padding:10px 5px }
+}
+@media(max-width:700px){
+  #app-shell :is(.jw-message-page-head,#page-bid-requests>.section-header,#page-writer-bids>.section-header) p { display:none }
+  #app-shell :is(.jw-message-eyebrow,.writer-page-kicker) { font-size:9px; letter-spacing:.04em }
+  #app-shell :is(.studio-tools,.writer-bids-tools) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
+  #app-shell :is(#bid-desk-search,#writer-bids-search,.jw-message-search input) { width:100%; max-width:none; font-size:16px }
+  #app-shell :is(.studio-filters,.writer-bid-filters) button { padding:9px 5px; font-size:12px }
+  #app-shell #bid-requests-wrap .admin-control-grid { gap:7px }
+  #app-shell #bid-requests-wrap .admin-control-card span { font-size:11px }
+  #app-shell :is(.bid-card,.writer-request-card) { padding:12px }
+  #app-shell .bid-card .btn { flex:1 0 auto; min-height:44px }
+  #app-shell #page-message-room .message-room-thread { padding:12px 9px 18px }
+}
+@media(prefers-reduced-motion:no-preference){
+  #app-shell :is(.message-composer,.message-room-composer,.bid-card,.writer-request-actions,.studio-tools,.jw-message-filters) button:active { transform:translateY(2px); box-shadow:var(--st-inset) }
+}
