@@ -156,6 +156,7 @@ async function jwOperations(page){
       });
       const modes={'All orders':()=>true,'Unpaid':t=>t.payment==='unpaid','Till review':t=>t.payment==='pending_review',
         'Paid orders':t=>t.payment==='paid','Writer due':t=>t.due,'Check historical payouts':t=>t.legacy,'Writer settled':t=>t.settled,'Partner invoices':()=>true};
+      if(admin)modes['Completed · unpaid and unassigned']=needsOrderRecordReview;
       if(!admin)filter.hidden=true;
       filter.innerHTML=Object.keys(modes).map(k=>'<option>'+k+'</option>').join('');
       if(!admin)filter.value='Partner invoices';
@@ -197,7 +198,8 @@ async function jwOperations(page){
         const items=grouped?[...new Set(rows.map(t=>t.pair).filter(Boolean))]:rows.filter(modes[filter.value]);
         list(items,t=>grouped?`<article><div><b>${esc(t.label)}</b><small>INV-${esc(t.id)} · ${t.rows.length} orders</small></div>
           <button data-invoice="${t.rows[0].i}">View invoice</button></article>`:
-          `<article><div><b>${esc(t.id)}</b><small>${esc(t.label)} · ${esc(t.status)}</small></div>
+          `<article><div><b>${esc(t.id)}</b><small>${esc(t.label)} · ${esc(t.status)}</small>
+          ${admin&&needsOrderRecordReview(t)?'<small class="record-check">Check assignment and payment history</small>':''}</div>
           <div>${opsMoney(t.charge,t.currency)}<small>${esc(t.payment)} · ${online.has(t.id)?'Pesapal':esc(t.mpesa_code||'')}</small></div>
           <div>Net ${opsMoney(t.net)}<small>${esc(t.settled||(t.legacy?'Verify history':t.due?'Writer due':'On hold'))} ${esc(refs.get(t.id)||'')}</small></div>
           <div>${t.pair?'<button data-invoice="'+t.i+'">Invoice</button>':''}

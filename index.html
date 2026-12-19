@@ -12137,6 +12137,7 @@ body.dark-mode .jw-live-indicator {
 <link rel="stylesheet" href="assets/employer-task-form.css">
 <link rel="stylesheet" href="assets/writer-bidding.css">
 <link rel="stylesheet" href="assets/workspace-display.css?v=d552f61">
+<link rel="stylesheet" href="/assets/workspace-palette.css?v=1">
 </head>
 <body>
 
@@ -14785,7 +14786,7 @@ body.dark-mode .jw-live-indicator {
 </aside>
 
 <link rel="stylesheet" href="/assets/operations.css">
-<script src="/assets/operations.js?v=3"></script>
+<script src="/assets/operations.js?v=4"></script>
 <link rel="stylesheet" href="/assets/inbox-alerts.css?v=chat3">
 <script src="/assets/inbox-alerts.js"></script>
 <link rel="stylesheet" href="/assets/bid-chat.css">
@@ -23576,6 +23577,10 @@ function openAdminFilteredOrders(mode = 'all') {
   navigate('admin-filtered-orders');
 }
 
+function needsOrderRecordReview(t) {
+  return t.status === 'completed' && t.payment === 'unpaid' && !t.taken_by;
+}
+
 function adminRenderOrderRows(list) {
   if (!list.length) {
     return `<div class="empty-state" style="padding:42px;"><div class="empty-icon">📭</div><p>No records found for this filter.</p></div>`;
@@ -23603,7 +23608,9 @@ function adminRenderOrderRows(list) {
           return `<tr style="border-bottom:1px solid var(--border);">
             <td style="padding:12px 14px;font-weight:800;"><button class="order-link" onclick="empViewTask('${esc(t.id)}')">${esc(t.id)}</button></td>
             <td style="padding:12px 14px;font-size:12px;">${esc(t.posted_by_name || t.posted_by || '—')}</td>
-            <td style="padding:12px 14px;font-size:12px;">${esc(t.taken_by_name || t.taken_by || 'Unassigned')}</td>
+            <td style="padding:12px 14px;font-size:12px;">${esc(t.taken_by_name || t.taken_by || 'Unassigned')}
+              ${needsOrderRecordReview(t) ? '<small class="record-check">Check assignment and payment history</small>' : ''}
+            </td>
             <td style="padding:12px 14px;">${esc(t.subject || 'Untitled')}</td>
             <td style="padding:12px 14px;"><span class="badge ${student ? 'badge-style' : 'b-pending'}">${student ? 'Student' : 'Standard'}</span></td>
             <td style="padding:12px 14px;">${statusBadgeForTask(t)}</td>
@@ -31133,7 +31140,7 @@ function jwSubmissionViewerHtml(t) {
           <span class="jw-submission-pill">No material attached</span>
         </div>
         <div class="jw-submission-empty">
-          Ask the writer to resubmit through the platform if the completed work was sent outside Janelle Writes, or if this was an older submission before file storage was fixed.
+          ${t.taken_by ? 'If you expected a delivery, check the order conversation or contact support.' : 'No writer is listed on this record. Contact support with order number ' + esc(t.id) + ' to check the delivery history.'}
         </div>
       </div>
     `;

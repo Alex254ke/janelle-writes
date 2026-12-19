@@ -4,6 +4,40 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+test('Unread and search intersect and reset in both inboxes', () => {
+  const src = html.slice(html.indexOf('function jwApplyMessageFilters('),html.indexOf('function jwSetMessageFilter('));
+  for (const scope of ['standard','admin']) {
+    const cards = ['false','true'].map((unread,i)=>({dataset:{unread},textContent:['Essay','Report'][i]}));
+    let empty;
+    const cfg = { search:{value:''}, list:{
+      querySelectorAll:()=>cards, querySelector:()=>empty, append:el=>{empty=el;}
+    }};
+    const ctx = {jwMessageScopeConfig:()=>cfg,JW_MESSAGE_FILTER_STATE:{[scope]:'unread'},
+      document:{createElement:()=>({remove(){empty=null;}})}};
+    vm.runInNewContext(src,ctx);
+    ctx.jwApplyMessageFilters(scope);
+    assert.deepEqual(cards.map(c=>c.hidden),[true,false]);
+    cfg.search.value='essay';
+    ctx.jwApplyMessageFilters(scope);
+    assert.ok(cards.every(c=>c.hidden) && empty);
+    cfg.search.value='';
+    ctx.JW_MESSAGE_FILTER_STATE[scope]='all';
+    ctx.jwApplyMessageFilters(scope);
+    assert.ok(cards.every(c=>!c.hidden) && !empty);
+  }
+  const css=readFileSync(new URL('../assets/workspace-palette.css',import.meta.url),'utf8');
+  assert.match(css,/\.message-conversation-card\[hidden\]\s*\{\s*display:none!important/);
+});
+
+test('historical record warning excludes assigned, paid and in-flight orders',()=>{
+  const ctx={};
+  vm.runInNewContext(html.slice(html.indexOf('function needsOrderRecordReview('),html.indexOf('function adminRenderOrderRows(')),ctx);
+  const record=Object.freeze({status:'completed',payment:'unpaid',taken_by:null});
+  assert.equal(ctx.needsOrderRecordReview(record),true);
+  for(const change of [{payment:'paid'},{payment:'pending_review'},{taken_by:'writer'},{status:'progress'}]){
+    assert.equal(ctx.needsOrderRecordReview({...record,...change}),false);
+  }
+});
 const renderStart = html.indexOf('function renderMessagesPage()');
 const renderSource = html.slice(renderStart, html.indexOf('\nfunction loadMessageThread()', renderStart));
 const stateStart = html.indexOf('const jwDesktopConversationState = new Map()');
