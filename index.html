@@ -12138,6 +12138,8 @@ body.dark-mode .jw-live-indicator {
 <link rel="stylesheet" href="assets/writer-bidding.css">
 <link rel="stylesheet" href="assets/workspace-display.css?v=d552f61">
 <link rel="stylesheet" href="/assets/workspace-palette.css?v=1">
+<link rel="stylesheet" href="/assets/auth-studio.css?v=1">
+<script data-cfasync="false" defer src="/assets/auth-studio.js?v=1"></script>
 </head>
 <body>
 
@@ -13075,71 +13077,27 @@ body.dark-mode .jw-live-indicator {
 
   <!-- Visual Panel -->
   <aside class="auth-visual" aria-label="Janelle Writes workspace overview">
-    <div class="auth-visual-bg"></div>
-    <div class="auth-visual-photo"></div>
-    <div class="auth-visual-pattern"></div>
-    <div class="auth-visual-quote">"</div>
-
-    <div class="auth-visual-mark" aria-hidden="true"><span>JW</span></div>
-
-
-    <div class="auth-showcase" aria-hidden="true">
-      <div class="auth-glass-card">
-        <div class="auth-card-kicker"><i class="bi bi-diagram-3" aria-hidden="true"></i> How it works</div>
-        <div class="auth-workflow">
-          <div class="workflow-step"><span>1</span> Employer posts a task</div>
-          <div class="workflow-step"><span>2</span> Writer reviews instructions</div>
-          <div class="workflow-step"><span>3</span> Work is submitted</div>
-          <div class="workflow-step"><span>4</span> Both sides rate the order</div>
-        </div>
-      </div>
-
-      <div class="auth-glass-card">
-        <div class="auth-order-preview">
-          <div class="order-preview-icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></div>
-          <div>
-            <div class="order-preview-title">New Task Posted</div>
-            <div class="order-preview-meta">JW-BK-0001 · Business Essay · 24h deadline</div>
-          </div>
-          <div class="order-preview-badge">Waiting for writer</div>
-        </div>
-        <div class="auth-trust-row"><span class="auth-trust-dot"></span> Secure workspace for employers and writers</div>
-      </div>
+    <div class="studio-wordmark">Janelle <em>Writes!</em></div>
+    <div class="studio-stage" aria-hidden="true">
+      <div class="studio-actor"></div>
+      <i class="bi bi-file-earmark-text-fill"></i>
+      <i class="bi bi-chat-dots-fill"></i>
+      <i class="bi bi-pencil-fill"></i>
     </div>
-
-    <div class="auth-brand" style="position:relative;z-index:2;">
-      <div class="auth-brand-name">Janelle <em>Writes!</em></div>
-      <div class="auth-brand-sub">Professional Writing Platform</div>
-      <div class="auth-tagline">"Words crafted with precision, delivered with excellence."</div>
-      <div class="auth-stats">
-        <div>
-          <div class="auth-stat-val"><i class="bi bi-shield-check" aria-hidden="true"></i></div>
-          <div class="auth-stat-lbl">Private files</div>
-        </div>
-        <div>
-          <div class="auth-stat-val"><i class="bi bi-activity" aria-hidden="true"></i></div>
-          <div class="auth-stat-lbl">Live progress</div>
-        </div>
-        <div>
-          <div class="auth-stat-val"><i class="bi bi-headset" aria-hidden="true"></i></div>
-          <div class="auth-stat-lbl">Direct support</div>
-        </div>
-      </div>
+    <div class="studio-steps" aria-label="How it works">
+      <span>Post a task</span><span>Review</span><span>Deliver</span><span>Rate</span>
     </div>
   </aside>
 
-  <!-- Form Panel -->
   <main class="auth-panel">
-    <div class="auth-panel-brand"><span class="auth-mini-mark" aria-hidden="true">J</span><span>Janelle Writes workspace</span></div>
-    <div class="auth-back-wrap">
-      <a href="#" class="auth-back-link" onclick="showLandingPage(); return false;">
-        <span class="arrow">←</span>
-        <span>Back to home</span>
-      </a>
+    <div class="studio-nav">
+      <div class="landing-brand-mark" role="img" aria-label="Janelle Writes"></div>
+      <div class="studio-actor" aria-hidden="true"></div>
+      <a href="#" class="auth-back-link" onclick="showLandingPage(); return false;">← Back to home</a>
     </div>
     <div class="auth-panel-header">
-      <h1 class="auth-panel-title" id="auth-panel-title">Welcome to Janelle Writes</h1>
-      <div class="auth-panel-sub" id="auth-panel-sub">Sign in or create an account to continue</div>
+      <h1 class="auth-panel-title" id="auth-panel-title">Welcome back</h1>
+      <div class="auth-panel-sub" id="auth-panel-sub">Sign in to your Janelle Writes workspace</div>
     </div>
 
     <div class="auth-tabs" role="tablist" aria-label="Account access">
@@ -13150,7 +13108,7 @@ body.dark-mode .jw-live-indicator {
     <!-- LOGIN FORM -->
     <div id="login-form">
       <div class="form-group">
-        <label class="form-label">Email Address</label>
+        <label class="form-label" for="login-email">Email Address</label>
         <div class="auth-input-shell">
           <i class="bi bi-envelope" aria-hidden="true"></i>
           <input type="email" class="form-input" id="login-email" placeholder="you@example.com" autocomplete="email" inputmode="email">
@@ -13158,7 +13116,7 @@ body.dark-mode .jw-live-indicator {
       </div>
       <div class="form-group">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <label class="form-label">Password</label>
+          <label class="form-label" for="login-password">Password</label>
           <a style="font-size:11px;color:var(--teal);cursor:pointer;text-decoration:none;font-weight:500;" onclick="showForgotPassword()">Forgot password?</a>
         </div>
         <div class="auth-input-shell">
@@ -13172,7 +13130,7 @@ body.dark-mode .jw-live-indicator {
       <button type="button" class="google-auth-btn" onclick="startGoogleAuth('login')"><span class="google-auth-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 19.3-8 19.3-20c0-1.2-.1-2.3-.3-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.6 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.5-5.2l-6.2-5.2C29.3 35.1 26.8 36 24 36c-5.2 0-9.6-3.3-11.3-7.8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.4-2.3 4.4-4.1 5.6l6.2 5.2c-.4.3 5.9-4.3 5.9-14.8 0-1.2-.1-2.3-.3-3.5z"/></svg></span><span>Login with Google</span></button>
       <div class="auth-login-note">
         <i class="bi bi-shield-check" aria-hidden="true"></i>
-        <span><strong>Secure account access</strong><br>Create an Employer account to post orders or a Writer account to accept them.</span>
+        <span>Secure access for students, employers and writers</span>
       </div>
     </div>
 
@@ -15745,8 +15703,9 @@ function switchAuthTab(tab) {
   document.getElementById('twofa-form').style.display = 'none';
   const resetForm = document.getElementById('password-reset-form'); if (resetForm) resetForm.style.display = 'none';
   const full = document.getElementById('otp-code-full'); if (full) full.value = '';
-  document.getElementById('auth-panel-title').textContent = tab === 'login' ? 'Welcome to Janelle Writes' : 'Create Account';
-  document.getElementById('auth-panel-sub').textContent = tab === 'login' ? 'Sign in or create an account to continue' : 'Join Janelle Writes today';
+  document.getElementById('auth-panel-title').textContent = tab === 'login' ? 'Welcome back' : 'Create Account';
+  document.getElementById('auth-panel-sub').textContent = tab === 'login' ? 'Sign in to your Janelle Writes workspace' : 'Join Janelle Writes today';
+  document.querySelector('#auth-screen .auth-panel').scrollTop = 0;
   initPasswordToggles();
 }
 
@@ -15858,7 +15817,7 @@ async function doLogin() {
       return;
     }
 
-    await finishSecureAuthSession(data.session, { intent: 'login' });
+    return await finishSecureAuthSession(data.session, { intent: 'login' });
   } catch (err) {
     setLoading(false);
     notify('❌ Login error: ' + err.message);
@@ -16329,7 +16288,7 @@ function showLogin() {
   document.getElementById('twofa-form').style.display = 'none';
   const resetForm = document.getElementById('password-reset-form'); if (resetForm) resetForm.style.display = 'none';
   document.getElementById('login-form').style.display = '';
-  document.getElementById('auth-panel-title').textContent = 'Welcome to Janelle Writes';
+  document.getElementById('auth-panel-title').textContent = 'Welcome back';
   document.getElementById('auth-panel-sub').textContent = 'Sign in or create an account to continue';
   document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', i===0));
   _authMode = 'login';
@@ -22217,16 +22176,18 @@ function restoreAuthScreenAfterFailedAuth(mode = 'login') {
 
 const _jwWaitOrigDoLogin = doLogin;
 doLogin = async function() {
-  showAuthCallbackLoading();
+  const screen = document.getElementById('auth-screen');
+  if (screen.inert) return;
+  screen.inert = true;
+  let signedIn = false;
   try {
-    await _jwWaitOrigDoLogin();
+    signedIn = await _jwWaitOrigDoLogin();
   } catch (err) {
     notify('❌ Login error: ' + err.message);
   } finally {
-    setTimeout(() => {
-      const app = document.getElementById('app-shell');
-      if (!currentUser || app?.style.display !== 'block') restoreAuthScreenAfterFailedAuth('login');
-    }, 180);
+    screen.inert = false;
+    screen.dispatchEvent(new CustomEvent('auth-result', { detail:!!signedIn }));
+    if (!currentUser && screen.style.display === 'none') restoreAuthScreenAfterFailedAuth('login');
   }
 };
 
