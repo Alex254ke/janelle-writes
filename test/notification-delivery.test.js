@@ -68,6 +68,63 @@ for (const kind of ['assigned','submitted']) test(kind+' email resolves the requ
   assert.deepEqual(events,['ready','visible']);
 });
 
+function openFixture(role, read) {
+  const user={email:role+'@test',role};
+  const view={id:'JW-1',rendered:[],stored:[],querySelector:()=>({})};
+  view.open=load(['jwCanKeepActiveTaskSnapshot','jwRevalidateActiveTaskDetail','jwLoadLinkedOrder'],{
+    currentUser:user,jwTaskLoadUserKey:()=>user.email,jwActiveTaskDetailId:()=>view.id,
+    _currentPage:'task-details',jwLinkedOrder:null,_jwActiveTaskRevalidation:null,
+    _jwActiveTaskRevalidatedId:'',_jwActiveTaskRevalidatedAt:0,__jwStrictWorkspaceBootRunning:false,
+    isJwAdmin:()=>role==='admin',document:{getElementById:()=>view},
+    _sb:{from:()=>({select:()=>({eq:(_,id)=>({maybeSingle:async()=>({data:await read(id)})})})})},
+    getTaskById:()=>null,jwPromiseTimeout:p=>p,setTimeout:fn=>fn(),
+    upsertLocalTask:row=>view.stored.push(row),jwRememberActiveTaskSnapshot(){},
+    renderTaskDetailsPage:()=>view.rendered.push(view.id)
+  });
+  view.user=user;
+  return view;
+}
+
+for(const role of ['employer','student','writer','admin']) test(role+' retries an empty first read before rendering the full order',async()=>{
+  let attempts=0;
+  const view=openFixture(role,id=>++attempts===1?null:{
+    id,posted_by:role==='student'?'student@test':'employer@test',taken_by:'writer@test',
+    instruction_files:['brief'],submitted_files:['part 1','part 2']
+  });
+  await view.open(view.id);
+  assert.equal(attempts,2);
+  assert.deepEqual(view.rendered,['JW-1']);
+  assert.deepEqual(view.stored[0].submitted_files,['part 1','part 2']);
+  assert.deepEqual(view.stored[0].instruction_files,['brief']);
+});
+
+test('denied or incomplete reads never display a cached order',async()=>{
+  for(const row of [{posted_by:'another@test',instruction_files:['private'],submitted_files:[]},{posted_by:'employer@test'}]){
+    const view=openFixture('employer',id=>({id,...row}));
+    await view.open(view.id);
+    assert.equal(view.stored.length,0);
+    assert.equal(view.rendered.length,0);
+    assert.match(view.innerHTML,/Retry/);
+  }
+});
+
+test('a response arriving after switching accounts or orders cannot populate the new page',async()=>{
+  for(const change of [v=>v.id='JW-2',v=>v.user.email='other@test']){
+    const view=openFixture('writer',id=>({id,taken_by:'writer@test',instruction_files:['brief'],submitted_files:[]}));
+    const pending=view.open(view.id);
+    change(view);
+    await pending;
+    assert.deepEqual(view.stored,[]);
+    assert.deepEqual(view.rendered,[]);
+  }
+});
+
+test('admin restores order and directory links without redirecting to control',()=>{
+  for(const [page,taskId] of [['task-details','JW-1'],['admin-users',''],['admin-all-orders',''],['admin-finance','']]){
+    assert.equal(load(['jwOpsLanding'],{getRefreshRoute:()=>({page,taskId}),isJwAdmin:()=>true})(),page);
+  }
+});
+
 test('statement printing uses an isolated document with no application controls',()=>{
   const print=load(['esc','jwStatementHtml']);
   const result=print({reference:'INV-A',party:'<example>',columns:['Order','Charge'],rows:[[['JW-A'],['KES 500']]],totals:[]});

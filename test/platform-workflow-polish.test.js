@@ -46,7 +46,7 @@ test('task details retain authorized orders across partial background refreshes'
   assert.match(lookup, /return remembered/);
   assert.match(html, /let _jwModuleTaskDetailSnapshot = null/);
   assert.match(html, /const t = jwTaskForModuleDetail\(_activeTaskDetailId\)/);
-  assert.match(html, /jwRememberModuleTaskDetail\(fresh\)/);
+  assert.match(html, /function jwOpenDedicatedTaskPageOnly[\s\S]*?return window\.openTaskDetailsPage\(id, options\)/);
   assert.match(html, /window\.__jwTaskDetailMemory\.set\(String\(merged\.id\)/);
   assert.match(html, /var snapshot=findTask\(id\)/);
   assert.match(html, /jwRememberModuleTaskDetail\(snapshot\)/);

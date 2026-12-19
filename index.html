@@ -6179,6 +6179,21 @@ body.dark-mode #page-admin-student-messages .message-panel.jw-mobile-inline-mess
 
 
 /* ── DEDICATED TASK DETAIL PAGE + BLINKING LOGO LOADER ─────────────────── */
+#task-details-wrap .jw-order-opening {
+  display:flex;align-items:center;justify-content:center;gap:14px;
+  min-height:clamp(180px,35vh,360px);font:600 15px/1.5 'DM Sans',sans-serif;
+  color:#165e5b;background:linear-gradient(135deg,#edf9f6,#f2f5ff);
+  border:1px solid #cce7e2;border-radius:20px;
+}
+body.dark-mode #task-details-wrap .jw-order-opening {
+  color:#b4f5e6;background:linear-gradient(135deg,#142d38,#19263e);border-color:#315363;
+}
+.jw-order-opening span {
+  width:24px;height:24px;flex:none;border:3px solid #42aa993d;border-top-color:currentColor;
+  border-radius:50%;animation:jw-order-spin .85s linear infinite;
+}
+@keyframes jw-order-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.jw-order-opening span{animation:none}}
 .jw-task-detail-loader {
   min-height: calc(100vh - 170px);
   display: flex;
@@ -17235,7 +17250,13 @@ function jwPositionPage(name,saved) {
 }
 
 function navigate(page, options = {}) {
-  if (page !== 'task-details' && typeof jwLinkedOrder !== 'undefined') jwLinkedOrder = null;
+  if (page !== 'task-details' && typeof jwLinkedOrder !== 'undefined') {
+    jwLinkedOrder = null;
+    if (_currentPage === 'task-details') {
+      window._activeTaskDetailId = '';
+      document.getElementById('task-details-wrap')?.replaceChildren();
+    }
+  }
   if (_currentPage !== page || !options.skipHistory) jwPositionPage(page);
   _currentPage = page;
   if (page !== getHomePage()) resetBackLogoutWarning();
@@ -26733,7 +26754,7 @@ document.addEventListener('click', function(e) {
   if (!id) return;
 
   e.preventDefault();
-  e.stopPropagation();
+  e.stopImmediatePropagation();
   openTaskDetailsPage(id);
 }, true);
 
@@ -26993,7 +27014,9 @@ document.addEventListener('click', function(e) {
   if (!backBtn) return;
   const txt = (backBtn.textContent || '').trim().toLowerCase();
   if (txt === '← back' || txt === 'back' || txt.includes('back')) {
-    returnFromTaskDetails(e);
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    window.returnFromTaskDetails(e);
   }
 }, true);
 
@@ -28262,8 +28285,7 @@ document.addEventListener('click', function(e) {
   if (e.target.closest('.modal-overlay')) return;
 
   const interactive = e.target.closest('button, a, input, textarea, select, label');
-  const orderLink = e.target.closest('.order-link, [data-task-id], [data-order-id]');
-  if (interactive && !orderLink) return;
+  if (interactive && !interactive.matches('.order-link,[data-task-id],[data-order-id]')) return;
 
   const candidate = e.target.closest('.order-link, .order-card, .bid-task-card, tr, .task-card, [data-task-id], [data-order-id]');
   if (!candidate) return;
@@ -28272,7 +28294,7 @@ document.addEventListener('click', function(e) {
   if (!id) return;
 
   e.preventDefault();
-  e.stopPropagation();
+  e.stopImmediatePropagation();
   openTaskDetailsPage(id);
 }, true);
 
@@ -28676,48 +28698,13 @@ function jwTaskIdFromAnyTaskElement(el) {
 }
 
 function jwOpenDedicatedTaskPageOnly(taskId, options = {}) {
-  if (!taskId) return false;
-  const id = String(taskId).trim();
-  if (!id || (typeof getTaskById === 'function' && !getTaskById(id))) return false;
-
+  // The module's private task id and renderer are not the workspace's.
+  // All capture handlers must enter the same account-scoped route.
+  const id = String(taskId || '').trim();
+  if (!id || !currentUser) return false;
   jwCloseLegacyTaskDetailModals();
   _activeTaskDetailId = id;
-  jwRememberModuleTaskDetail(typeof getTaskById === 'function' ? getTaskById(id) : null);
-  try { jwSaveTaskReturnPage(id, options.returnPage); } catch {}
-
-  const wrap = document.getElementById('task-details-wrap');
-  if (wrap) {
-    wrap.innerHTML = typeof taskDetailLoaderHtml === 'function'
-      ? taskDetailLoaderHtml()
-      : jwGlobalLoadingInline('Opening task details...');
-  }
-
-  try { jwShowGlobalLoader('Opening task details...'); } catch {}
-  navigate('task-details', { skipHistory: !!options.skipHistory });
-
-  try {
-    const url = '#task=' + encodeURIComponent(id);
-    if (options.skipHistory) history.replaceState(history.state || {}, document.title, url);
-    else if (location.hash !== url) history.pushState(history.state || {}, document.title, url);
-  } catch {}
-
-  setTimeout(() => {
-    jwCloseLegacyTaskDetailModals();
-    renderTaskDetailsPage();
-    try { jwHideGlobalLoader(); } catch {}
-    setTimeout(jwFixRenderedTaskBackButtons, 80);
-  }, options.fast ? 90 : 360);
-
-  // Share the scoped detail request with the active page instead of issuing
-  // a second, unguarded fetch that could overwrite a newer submission.
-  jwEnsureFullTaskLoaded(id).then(fresh => {
-    if (fresh && jwActiveTaskDetailId() === id && jwTaskDetailIsOpen()) {
-      jwRememberModuleTaskDetail(fresh);
-      renderTaskDetailsPage();
-    }
-  }).catch(err => console.warn('Full task details could not be loaded:', err));
-
-  return false;
+  return window.openTaskDetailsPage(id, options);
 }
 
 function jwTaskIdFromLocation() {
@@ -28770,7 +28757,7 @@ document.addEventListener('click', function(e) {
   ].join(', '));
 
   const interactive = e.target.closest?.('button, a, input, textarea, select, label');
-  if (interactive && !taskOpenTrigger) return;
+  if (interactive && (!taskOpenTrigger || !interactive.contains(taskOpenTrigger))) return;
 
   const candidate = taskOpenTrigger || e.target.closest?.('.order-card, .bid-task-card, .task-card, tr');
   const id = jwTaskIdFromAnyTaskElement(candidate);
@@ -33659,8 +33646,17 @@ async function jwLoadLinkedOrder(id) {
     && id === jwActiveTaskDetailId() && _currentPage === 'task-details';
   const wrap = document.getElementById('task-details-wrap');
   if (!wrap || !current()) return;
-  wrap.innerHTML = '<div class="empty-state" role="status">Opening order…</div>';
-  const row = await jwRevalidateActiveTaskDetail(id).catch(()=>null);
+  wrap.innerHTML = '<div class="empty-state jw-order-opening" role="status"><span aria-hidden="true"></span>Opening order and attachments…</div>';
+  // A newly restored session or a just-committed handoff can return no row
+  // on the first read. Never render unverified cached permissions or files.
+  let row;
+  for (const delay of [0,300,850]) {
+    if (delay) await new Promise(resolve=>setTimeout(resolve,delay));
+    if (!current()) return;
+    row = await jwRevalidateActiveTaskDetail(id).catch(()=>null);
+    if (row) break;
+    if (link.timedOut) break;
+  }
   if (!current()) return;
   if (row && String(row.id) === id && jwCanKeepActiveTaskSnapshot(row)) {
     link.state = 'ready';
@@ -33669,7 +33665,7 @@ async function jwLoadLinkedOrder(id) {
     return;
   }
   link.state = 'unavailable';
-  wrap.innerHTML = '<div class="empty-state" role="status"><p>Could not open this order. Check your connection and that you’re signed in with the account that received the email.</p><button class="btn btn-primary" type="button">Retry</button> <button class="btn btn-outline" type="button" onclick="returnFromTaskDetails(event)">Go back</button></div>';
+  wrap.innerHTML = '<div class="empty-state" role="status"><p>This order is unavailable. Check your connection and that you’re using the right account.</p><button class="btn btn-primary" type="button">Retry</button> <button class="btn btn-outline" type="button" onclick="returnFromTaskDetails(event)">Go back</button></div>';
   wrap.querySelector('button').onclick = () => { if (current()) jwLoadLinkedOrder(id); };
 }
 
@@ -33679,18 +33675,22 @@ async function jwRevalidateActiveTaskDetail(taskId) {
   if (!id || !currentUser || typeof _sb === 'undefined') return null;
   const key = jwTaskLoadUserKey();
   if (_jwActiveTaskRevalidation?.id === id && _jwActiveTaskRevalidation.key === key &&
-      (!direct || _jwActiveTaskRevalidation.direct)) return _jwActiveTaskRevalidation.promise;
+      (!direct || _jwActiveTaskRevalidation.requestLink === jwLinkedOrder)) return _jwActiveTaskRevalidation.promise;
   if (!direct && _jwActiveTaskRevalidatedId === id && Date.now() - _jwActiveTaskRevalidatedAt < 1500) return null;
-  const promise = jwPromiseTimeout(_sb.from('jw_tasks').select('*').eq('id', id).maybeSingle(), 12000, 'Open order')
+  const requestLink = jwLinkedOrder;
+  const promise = jwPromiseTimeout(_sb.from('jw_tasks').select('*').eq('id', id).maybeSingle(), direct ? 6500 : 12000, 'Open order')
     .then(({ data, error }) => {
       if (key !== jwTaskLoadUserKey() || id !== jwActiveTaskDetailId()) return null;
+      if (requestLink !== jwLinkedOrder) return null;
       _jwActiveTaskRevalidatedId = id;
       _jwActiveTaskRevalidatedAt = Date.now();
       if (error) {
         console.warn('Open task revalidation was delayed; keeping the visible task:', error);
         return null;
       }
-      if (direct && (!data || String(data.id) !== id || !jwCanKeepActiveTaskSnapshot(data))) return null;
+      if (data && (String(data.id) !== id || !jwCanKeepActiveTaskSnapshot(data))) return null;
+      if (direct && data && (!Object.hasOwn(data,'instruction_files') || !Object.hasOwn(data,'submitted_files'))) return null;
+      if (direct && !data) return null;
       const latest = getTaskById(id);
       if (data && latest?.submitted_at && (!data.submitted_at || Date.parse(latest.submitted_at)>Date.parse(data.submitted_at))) {
         return latest._jwSummaryOnly === false ? latest : jwEnsureFullTaskLoaded(id,true);
@@ -33722,6 +33722,7 @@ async function jwRevalidateActiveTaskDetail(taskId) {
       return full;
     })
     .catch(error => {
+      if (direct && error?.message === 'Open order timed out') requestLink.timedOut = true;
       console.warn('Open task revalidation was delayed; keeping the visible task:', error);
       return null;
     })
@@ -33729,7 +33730,7 @@ async function jwRevalidateActiveTaskDetail(taskId) {
       if (_jwActiveTaskRevalidation?.promise === promise) _jwActiveTaskRevalidation = null;
     });
 
-  _jwActiveTaskRevalidation = { id, key, direct, promise };
+  _jwActiveTaskRevalidation = { id, key, direct, requestLink, promise };
   return promise;
 }
 
@@ -33935,7 +33936,7 @@ async function jwEnsureFullTaskLoaded(taskId, force = false) {
     .then(({ data, error }) => {
       if (owner !== jwTaskLoadUserKey()) return null;
       if (error) throw error;
-      if (!data || String(data.id) !== id) return null;
+      if (!data || String(data.id) !== id || !jwCanKeepActiveTaskSnapshot(data)) return null;
       const latest = getTaskById(id);
       if (latest?.submitted_at && (!data.submitted_at || Date.parse(latest.submitted_at)>Date.parse(data.submitted_at))) return null;
       const full = { ...data, _jwSummaryOnly:false };
@@ -33979,21 +33980,16 @@ if (typeof jwOpenDedicatedTaskPageOnly === 'function') {
 // capture handlers still call jwOpenTaskDetailInNewTab(), so changing that shared
 // route prevents mobile browsers from booting a second tab back on the dashboard.
 if (typeof openTaskDetailsPage === 'function') {
-  const _jwOriginalOpenTaskDetailsInPlace = openTaskDetailsPage;
   let _jwLastTaskOpen = { id:'', at:0 };
 
   openTaskDetailsPage = function(taskId, options = {}) {
     const id = String(taskId || '').trim();
-    if (!id) return false;
-
-    const selectedTask = typeof findTask === 'function'
-      ? findTask(id)
-      : (typeof getTaskById === 'function' ? getTaskById(id) : null);
-    if (selectedTask) {
-      window._activeTaskDetailId = id;
-      jwRememberActiveTaskSnapshot(selectedTask);
-    }
-
+    if (!id || !currentUser) return false;
+    const now = Date.now();
+    if (_currentPage === 'task-details' && jwLinkedOrder?.owner === jwTaskLoadUserKey() &&
+        jwLinkedOrder.id === id && (jwLinkedOrder.state === 'loading' ||
+        (_jwLastTaskOpen.id === id && now - _jwLastTaskOpen.at < 700))) return false;
+    _jwLastTaskOpen = { id, at:now };
     const activePage = document.querySelector('.page.active')?.id?.replace(/^page-/, '') || '';
     if (activePage && activePage !== 'task-details') {
       const listPage = document.getElementById('page-'+activePage);
@@ -34006,33 +34002,11 @@ if (typeof openTaskDetailsPage === 'function') {
       };
     }
 
-    const now = Date.now();
-    if (_jwLastTaskOpen.id === id && now - _jwLastTaskOpen.at < 700) return false;
-    _jwLastTaskOpen = { id, at:now };
-
-    const result = _jwOriginalOpenTaskDetailsInPlace.call(this, id, {
-      ...options,
-      sameTab:true,
-      inPlace:true
-    });
-
-    // Render the lightweight summary immediately, then add the selected task's
-    // file payload without blocking navigation to the detail page.
-    if (typeof jwEnsureFullTaskLoaded === 'function') {
-      jwEnsureFullTaskLoaded(id)
-        .then(full => {
-          if (!full || String(window._activeTaskDetailId || '') !== id) return;
-          jwRememberActiveTaskSnapshot(full);
-          if (_currentPage !== 'task-details') return;
-          if (typeof renderTaskDetailsPage === 'function') renderTaskDetailsPage();
-          if (typeof jwEnsureSubmittedMaterialsInTaskPage === 'function') {
-            jwEnsureSubmittedMaterialsInTaskPage(id);
-          }
-        })
-        .catch(err => console.warn('Full task details could not be loaded:', err));
-    }
-
-    return result;
+    window._activeTaskDetailId = id;
+    navigate('task-details', {skipHistory:!!options.skipHistory});
+    history.replaceState(history.state, '', '#task=' + encodeURIComponent(id));
+    jwLoadLinkedOrder(id);
+    return false;
   };
 }
 
@@ -35405,8 +35379,16 @@ subscribeRealtime = function() {
       const previous = tasks.find(task => String(task.id) === String(row.id || old.id));
 
       if (payload.eventType === 'DELETE') {
-        if (String(old.id || '') === jwActiveTaskDetailId()) _jwActiveTaskSnapshot = null;
+        const deletedId = String(old.id || '');
+        window.__jwTaskDetailMemory?.delete(deletedId.toLowerCase());
+        if (window.__jwLastRenderedTaskSnapshot?.id === deletedId) window.__jwLastRenderedTaskSnapshot = null;
+        if (_jwActiveTaskSnapshot?.id === deletedId) _jwActiveTaskSnapshot = null;
+        try { sessionStorage.removeItem(jwTaskSnapshotStorageKey(deletedId)); } catch {}
         tasks = tasks.filter(task => String(task.id) !== String(old.id));
+        if (deletedId && deletedId === jwActiveTaskDetailId() && _currentPage === 'task-details') {
+          jwLinkedOrder = {id:deletedId,owner:jwTaskLoadUserKey(),state:'unavailable'};
+          document.getElementById('task-details-wrap').innerHTML = '<div class="empty-state" role="status"><p>This order is no longer available.</p><button class="btn btn-outline" onclick="returnFromTaskDetails(event)">Go back</button></div>';
+        }
       } else if (row?.id) {
         // Realtime may omit large columns. Never treat a partial event as a full record.
         const partial = !Object.hasOwn(row,'submitted_files') || !Object.hasOwn(row,'instruction_files') ||
@@ -35509,7 +35491,7 @@ finishSecureAuthSession = async function(session, options = {}) {
   if (result && isJwAdmin()) {
     buildSidebar();
     buildTopbar();
-    navigate(jwOpsLanding(), { skipHistory:true });
+    jwRestoreAdminDestination();
     return true;
   }
   try { await _sb.auth.signOut(); } catch {}
@@ -35522,8 +35504,20 @@ finishSecureAuthSession = async function(session, options = {}) {
 };
 
 function jwOpsLanding(){
-  const page=location.hash.slice(1);
-  return ['admin-users','admin-finance'].includes(page)?page:'admin-control';
+  const route = getRefreshRoute();
+  if (route.taskId && isJwAdmin()) return 'task-details';
+  return route.page.startsWith('admin-') ? route.page : 'admin-control';
+}
+function jwRestoreAdminDestination() {
+  const page = jwOpsLanding();
+  if (page === 'task-details') {
+    const id = getRefreshRoute().taskId;
+    if (_currentPage !== page || jwLinkedOrder?.id !== id || jwLinkedOrder.owner !== jwTaskLoadUserKey()) {
+      window.openTaskDetailsPage(id, {skipHistory:true});
+    }
+    return;
+  }
+  if (_currentPage !== page) navigate(page, {skipHistory:true});
 }
 async function jwEnforceAdminRoute() {
   if (!jwIsAdminPath()) return;
@@ -35533,7 +35527,7 @@ async function jwEnforceAdminRoute() {
     document.getElementById('app-shell').style.display = 'block';
     buildSidebar();
     buildTopbar();
-    navigate(jwOpsLanding(), { skipHistory:true });
+    jwRestoreAdminDestination();
     return;
   }
   if (currentUser) {
@@ -35827,8 +35821,12 @@ if (typeof window.taskDetailActionsHtml === 'function' && !window.taskDetailActi
 if (typeof window.renderTaskDetailsPage === 'function' && !window.renderTaskDetailsPage.__jwWorkflowPanel) {
   const jwOriginalRenderTaskDetails = window.renderTaskDetailsPage;
   window.renderTaskDetailsPage = function() {
-    if (jwLinkedOrder && jwLinkedOrder.owner === jwTaskLoadUserKey() &&
-        jwLinkedOrder.id === jwActiveTaskDetailId() && jwLinkedOrder.state !== 'ready') return;
+    if (!currentUser || _currentPage !== 'task-details' || !jwActiveTaskDetailId()) return;
+    if (jwLinkedOrder && jwLinkedOrder.owner !== jwTaskLoadUserKey()) {
+      document.getElementById('task-details-wrap')?.replaceChildren();
+      return;
+    }
+    if (jwLinkedOrder && (jwLinkedOrder.id !== jwActiveTaskDetailId() || jwLinkedOrder.state !== 'ready')) return;
     const result = jwOriginalRenderTaskDetails.apply(this, arguments);
     const detailId = String(window._activeTaskDetailId || '').trim();
     const rememberedTask = window.__jwTaskDetailMemory instanceof Map ? window.__jwTaskDetailMemory.get(detailId.toLowerCase()) : null;

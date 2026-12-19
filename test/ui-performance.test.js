@@ -197,7 +197,7 @@ test('background and realtime task refreshes preserve the task being viewed', ()
   assert.match(html, /function jwRevalidateActiveTaskDetail\(taskId\)[\s\S]*?\.eq\('id', id\)\.maybeSingle\(\)/);
   assert.match(html, /function jwApplyBackgroundWorkspaceResults[\s\S]*?tasks = jwMergeTaskCachePreservingActive\(taskResult\.value \|\| \[\]\)/);
   assert.match(html, /async function jwRefreshLiveSnapshot\(\)[\s\S]*?tasks = jwMergeTaskCachePreservingActive\(loaded \|\| \[\]\)/);
-  assert.match(html, /openTaskDetailsPage = function\(taskId, options = \{\}\)[\s\S]*?jwRememberActiveTaskSnapshot\(selectedTask\)/);
+  assert.match(html, /window\._activeTaskDetailId = id;\s+navigate\('task-details',[\s\S]*?jwLoadLinkedOrder\(id\)/);
   assert.match(html, /Open task revalidation was delayed; keeping the visible task/);
 });
 
