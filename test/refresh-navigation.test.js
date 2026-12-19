@@ -62,8 +62,29 @@ test('app launch and browser history preserve the resolved refresh location', ()
 });
 
 test('saved sessions show only a neutral loader until the workspace is restored', () => {
+  assert.match(html, /<html[^>]+class="jw-booting"/);
   assert.match(html, /window\.__jwBootHadSavedSession = !!localStorage\.getItem\('jw_session'\)/);
   assert.match(html, /html\.jw-booting #auth-callback-loading \{\s*display:flex !important;/);
   assert.match(html, /if \(window\.__jwBootHadSavedSession\)[\s\S]*?Restoring your workspace/);
   assert.doesNotMatch(html, /html\.jw-booting #landing-page[\s\S]*?display:block !important/);
+});
+
+test('startup runs after route handlers and has no delayed loader or hash re-opener',()=>{
+  assert.ok(html.indexOf('jwStartApplication();') > html.indexOf('function jwReleaseWorkspaceAnimation()'));
+  const launch=sourceBetween('function launchApp(options = {})','function buildSidebar()');
+  assert.doesNotMatch(launch,/finishInitialPageBoot|refreshDashboardDataInBackground/);
+  const release=sourceBetween('function jwReleaseWorkspaceAnimation()', 'function jwApplyBackgroundWorkspaceResults');
+  assert.match(release,/finishInitialPageBoot\(false\)/);
+  assert.doesNotMatch(html,/jwStartTaskHashPolling|jwStrictWorkspaceBoot\('existing-session'\)|Loading dashboard data\.\.\.|openTaskDetailsPage\(id, \{ fast:true, skipHistory:true \}\)/);
+});
+
+test('recent employer orders are the newest five by creation time, regardless of fetch order',()=>{
+  const src=sourceBetween('function jwRecentEmployerOrders','function renderEmpDashboard');
+  const recent=new Function(src+';return jwRecentEmployerOrders')();
+  const rows=[4,1,6,3,2,5].map(id=>({id,created_at:'2026-10-01T0'+id+':00:00Z'}));
+  rows.push({id:7,order_date:'2026-10-02'},{id:0,created_at:'unknown'});
+  assert.deepEqual(recent(rows).map(t=>t.id),[7,6,5,4,3]);
+  assert.deepEqual(recent([...rows].reverse()).map(t=>t.id),[7,6,5,4,3]);
+  assert.equal(rows[0].id,4);
+  assert.match(html,/const recent = jwRecentEmployerOrders\(mine\)/);
 });

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="jw-booting">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -20,7 +20,7 @@
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" rel="stylesheet">
 <!-- Supabase JS client: use a pinned browser build and a second CDN if the first is unavailable. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.7/dist/umd/supabase.js" onerror="document.write('<script src=&quot;https://unpkg.com/@supabase/supabase-js@2.110.7/dist/umd/supabase.js&quot;><\\/script>')"></script>
-<script>
+<script data-cfasync="false">
   try { history.scrollRestoration = 'manual'; } catch (err) {}
   document.documentElement.classList.add('jw-booting');
   try { window.__jwBootHadSavedSession = !!localStorage.getItem('jw_session'); } catch (err) { window.__jwBootHadSavedSession = false; }
@@ -15543,7 +15543,7 @@ function saveCurrentSessionUser(user) {
   localStorage.setItem('jw_session', JSON.stringify(currentUser));
 }
 
-function refreshAppChromeAfterProfileUpdate(previousRole) {
+function refreshAppChromeAfterProfileUpdate(previousRole, renderPage = true) {
   if (!currentUser || document.getElementById('app-shell')?.style.display !== 'block') return;
   buildSidebar();
   buildTopbar();
@@ -15551,7 +15551,7 @@ function refreshAppChromeAfterProfileUpdate(previousRole) {
   updateBadges();
   if (previousRole && currentUser.role !== previousRole) {
     navigate(getHomePage(), { replaceHistory: true });
-  } else if (_currentPage) {
+  } else if (renderPage && _currentPage) {
     navigate(_currentPage, { skipHistory: true });
   }
 }
@@ -16814,10 +16814,8 @@ function launchApp(options = {}) {
   const initialRoute = getRefreshRoute();
   if (initialRoute.taskId) window._activeTaskDetailId = initialRoute.taskId;
   navigate(initialRoute.page, { skipHistory: true });
-  finishInitialPageBoot(true);
   initBackButtonGuard(initialRoute.page);
   initSessionGuard();
-  refreshDashboardDataInBackground({ notifyOnFailure: true });
   if (!options.silentWelcome) notify('✦ Welcome, ' + currentUser.name + '!');
   subscribeRealtime();
   setTimeout(showRealtimeNotificationPromptIfNeeded, 900);
@@ -18972,6 +18970,14 @@ async function empPostTask() {
 // ══════════════════════════════════════════════════════
 //  EMPLOYER: DASHBOARD
 // ══════════════════════════════════════════════════════
+function jwRecentEmployerOrders(orders) {
+  const created = task => {
+    const timestamp = Date.parse(task.created_at);
+    return Number.isFinite(timestamp) ? timestamp : Date.parse(task.order_date) || 0;
+  };
+  return [...orders].sort((a,b)=>created(b)-created(a)).slice(0,5);
+}
+
 function renderEmpDashboard() {
   const mine = myTaskList();
   const total = mine.length;
@@ -18986,7 +18992,7 @@ function renderEmpDashboard() {
   document.getElementById('emp-d-unpaid').textContent = 'KES ' + unpaid.toLocaleString();
 
   const tbody = document.getElementById('emp-dash-table');
-  const recent = [...mine].reverse().slice(0,5);
+  const recent = jwRecentEmployerOrders(mine);
   if (!recent.length) {
     tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📄</div><p>No orders yet. Click <strong>Post New Task</strong> to get started.</p></div></td></tr>`;
     return;
@@ -21388,7 +21394,7 @@ handleSupabaseMagicLinkReturn = function() {
 //  INIT// ══════════════════════════════════════════════════════
 //  INIT
 // ══════════════════════════════════════════════════════
-(function init() {
+const jwStartApplication = (function init() {
   clearOldAuthAttemptLocks();
   applyDarkMode(localStorage.getItem('jw_dark_mode') === '1');
   checkGoogleRedirectSetup();
@@ -21409,7 +21415,7 @@ handleSupabaseMagicLinkReturn = function() {
   } else {
     showLandingPage();
   }
-})();
+});
 </script>
 <script>
 // Frontend helpers moved out of the external Supabase script tag so browsers execute them.
@@ -26838,17 +26844,6 @@ if (typeof openTakeOrderModal === 'function' && !openTakeOrderModal.__jwDedicate
   openTakeOrderModal.__jwDedicatedTaskPage = true;
 }
 
-const _jwTaskPageOrigNavigate = navigate;
-navigate = function(page, options = {}) {
-  const result = _jwTaskPageOrigNavigate.apply(this, arguments);
-  if (page === 'task-details') {
-    const wrap = document.getElementById('task-details-wrap');
-    if (wrap && !wrap.innerHTML.trim()) wrap.innerHTML = taskDetailLoaderHtml();
-    setTimeout(renderTaskDetailsPage, 160);
-  }
-  return result;
-};
-
 if (typeof pageTitles === 'object') {
   pageTitles['task-details'] = 'Task Details';
 }
@@ -26872,17 +26867,6 @@ document.addEventListener('click', function(e) {
   openTaskDetailsPage(id);
 }, true);
 
-// Optional: allow a refreshed URL like /#task=JW-...
-setTimeout(() => {
-  try {
-    const raw = String(location.hash || '');
-    const match = raw.match(/^#task=(.+)$/);
-    if (match && currentUser) {
-      const id = decodeURIComponent(match[1]);
-      if (getTaskById(id)) openTaskDetailsPage(id, { fast:true, skipHistory:true });
-    }
-  } catch {}
-}, 900);
 
 
 
@@ -27481,32 +27465,6 @@ async function jwRefreshTasksLightweight() {
   return tasks;
 }
 
-// Patch dbGetTasks and refreshTasks to use the lighter role-aware query.
-if (typeof dbGetTasks === 'function' && !dbGetTasks.__jwMobileFastPatched) {
-  const _jwOriginalDbGetTasks = dbGetTasks;
-  dbGetTasks = async function() {
-    try {
-      return await jwFastGetTasks();
-    } catch (err) {
-      console.warn('Fast task load failed; falling back once:', err);
-      const { data, error } = await jwPromiseTimeout(
-        _sb.from('jw_tasks').select('*').order('created_at', { ascending: false }).limit(jwIsMobileDeviceView() ? 250 : 1000),
-        jwIsMobileDeviceView() ? 20000 : 26000,
-        'Fallback task loading'
-      );
-      if (error) throw error;
-      return data || [];
-    }
-  };
-  dbGetTasks.__jwMobileFastPatched = true;
-}
-
-if (typeof refreshTasks === 'function' && !refreshTasks.__jwMobileFastPatched) {
-  refreshTasks = async function() {
-    return await jwRefreshTasksLightweight();
-  };
-  refreshTasks.__jwMobileFastPatched = true;
-}
 
 async function jwRefreshDashboardAfterLoginLegacyV1(reason = 'login') {
   if (!currentUser) {
@@ -27540,29 +27498,7 @@ async function jwRefreshDashboardAfterLoginLegacyV1(reason = 'login') {
   console.warn('Dashboard data failed after retries:', lastError);
 }
 
-// Replace the original background loader with a retrying one.
-if (typeof refreshDashboardDataInBackground === 'function' && !refreshDashboardDataInBackground.__jwMobileFastPatched) {
-  refreshDashboardDataInBackground = function(options = {}) {
-    if (_dashboardDataRefreshRunning) return;
-    _dashboardDataRefreshRunning = true;
-    jwRefreshDashboardAfterLogin('background')
-      .catch(err => console.warn('Background dashboard refresh failed:', err))
-      .finally(() => { _dashboardDataRefreshRunning = false; });
-  };
-  refreshDashboardDataInBackground.__jwMobileFastPatched = true;
-}
 
-// Cover the zero-count dashboard while mobile data loads after login/refresh.
-if (typeof launchApp === 'function' && !launchApp.__jwMobileFastPatched) {
-  const _jwOriginalLaunchApp = launchApp;
-  launchApp = function(options = {}) {
-    if (jwIsMobileDeviceView()) jwShowDataOverlay();
-    const result = _jwOriginalLaunchApp.apply(this, arguments);
-    setTimeout(() => jwRefreshDashboardAfterLogin('launch'), jwIsMobileDeviceView() ? 80 : 300);
-    return result;
-  };
-  launchApp.__jwMobileFastPatched = true;
-}
 
 // Make mobile logout work even if the sidebar overlay captures the normal onclick.
 function jwLooksLikeLogoutElement(el) {
@@ -27916,25 +27852,6 @@ async function jwFastGetTasksLegacyV2() {
   );
 }
 
-dbGetTasks = async function() {
-  return await jwFastGetTasks();
-};
-
-refreshTasks = async function() {
-  tasks = dedupeTasks(await dbGetTasks());
-  updateBadges();
-
-  // Keep mobile first load light. Run heavy checks after the page has usable data.
-  if (jwIsMobileDeviceView()) {
-    setTimeout(() => { try { autoMarkLateTasks(true); } catch {} }, 3500);
-    setTimeout(() => { try { autoSendTaskReminders(true); } catch {} }, 6500);
-  } else {
-    try { await autoMarkLateTasks(true); } catch (err) { console.warn('Late check skipped:', err); }
-    try { await autoSendTaskReminders(true); } catch (err) { console.warn('Reminder check skipped:', err); }
-  }
-
-  return tasks;
-};
 
 async function jwRefreshDashboardAfterLoginLegacyV2(reason = 'login') {
   if (!currentUser) {
@@ -28461,22 +28378,6 @@ openTakeOrderModal = function(id) { openTaskDetailsPage(id); };
 
 if (typeof pageTitles === 'object') pageTitles['task-details'] = 'Task Details';
 
-if (typeof navigate === 'function' && !navigate.__jwTaskDetailsRestored) {
-  const _jwRestoreOrigNavigate = navigate;
-  navigate = function(page, options = {}) {
-    const result = _jwRestoreOrigNavigate.apply(this, arguments);
-    if (page === 'task-details') {
-      const wrap = document.getElementById('task-details-wrap');
-      if (wrap && !wrap.innerHTML.trim()) wrap.innerHTML = jwGlobalLoadingInline('Opening task details...');
-      setTimeout(renderTaskDetailsPage, 120);
-    }
-    setTimeout(jwRemoveFooterSupportButtons, 100);
-    setTimeout(jwRemoveMobileRefreshButton, 100);
-    return result;
-  };
-  navigate.__jwTaskDetailsRestored = true;
-}
-
 document.addEventListener('pointerdown', function(e) {
   if (!currentUser) return;
   const active = jwCurrentVisiblePageName();
@@ -28571,64 +28472,11 @@ async function jwFastGetTasks() {
   return [];
 }
 
-let _jwFastTaskLoadPromise = null;
-dbGetTasks = async function() {
-  if (_jwFastTaskLoadPromise) return _jwFastTaskLoadPromise;
-  _jwFastTaskLoadPromise = jwFastGetTasks().finally(() => { _jwFastTaskLoadPromise = null; });
-  return _jwFastTaskLoadPromise;
-};
-
-refreshTasks = async function() {
-  tasks = dedupeTasks(await dbGetTasks());
-  updateBadges();
-
-  if (jwIsMobileDeviceView()) {
-    setTimeout(() => { try { autoMarkLateTasks(true); } catch {} }, 3500);
-    setTimeout(() => { try { autoSendTaskReminders(true); } catch {} }, 6500);
-  } else {
-    try { await autoMarkLateTasks(true); } catch (err) { console.warn('Late check skipped:', err); }
-    try { await autoSendTaskReminders(true); } catch (err) { console.warn('Reminder check skipped:', err); }
-  }
-  return tasks;
-};
-
-async function jwRefreshDashboardAfterLogin(reason = 'login') {
-  if (!currentUser) { jwHideGlobalLoader(); return; }
-  if (jwIsMobileDeviceView()) jwShowGlobalLoader('Loading your workspace...');
-
-  let lastError = null;
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      await refreshTasks();
-      const page = _currentPage || (typeof getHomePage === 'function' ? getHomePage() : '');
-      if (page && document.getElementById('page-' + page)) navigate(page, { skipHistory: true });
-      jwHideGlobalLoader();
-      jwRemoveMobileRefreshButton();
-      return;
-    } catch (err) {
-      lastError = err;
-      console.warn('Dashboard refresh attempt failed:', attempt, err);
-      await new Promise(resolve => setTimeout(resolve, 900 * attempt));
-    }
-  }
-
-  jwHideGlobalLoader();
-  jwRemoveMobileRefreshButton();
-  notify('⚠️ Data did not load fully. Please check your connection, then reopen the page if needed.');
-  console.warn('Dashboard data failed after retries:', lastError);
+// Keep the shared, account-scoped task loader installed by the workspace.
+function jwRefreshDashboardAfterLogin(reason = 'login') {
+  return jwLoadWorkspaceInBackground(reason);
 }
 
-if (typeof launchApp === 'function' && !launchApp.__jwRestoredGlobalLoader) {
-  const _jwRestoreOrigLaunchApp = launchApp;
-  launchApp = function(options = {}) {
-    if (jwIsMobileDeviceView()) jwShowGlobalLoader('Loading your workspace...');
-    const result = _jwRestoreOrigLaunchApp.apply(this, arguments);
-    setTimeout(() => jwRefreshDashboardAfterLogin('launch'), jwIsMobileDeviceView() ? 80 : 300);
-    setTimeout(jwRemoveFooterSupportButtons, 800);
-    return result;
-  };
-  launchApp.__jwRestoredGlobalLoader = true;
-}
 
 /* Google role lock: existing jw_users.role wins over Google fallback. */
 function jwCachedRoleForEmail(email) {
@@ -28702,8 +28550,7 @@ finishSecureAuthSession = async function(session, options = {}) {
   const intent = options.intent || localStorage.getItem('jw_google_intent') || 'login';
   let existing = null;
 
-  jwShowGlobalLoader('Signing you in...');
-
+  if (!document.documentElement.classList.contains('jw-booting')) jwShowWorkspaceLoader('Signing you in...');
   try {
     existing = await promiseWithTimeout(dbGetUserByEmail(authUser.email), jwIsMobileDeviceView() ? 12000 : 7000, 'Profile lookup');
   } catch (err) {
@@ -28714,7 +28561,7 @@ finishSecureAuthSession = async function(session, options = {}) {
   const safeRole = jwSafeRoleForAuth(authUser, existing, { ...options, intent });
 
   if (!existing && intent === 'login' && !jwCachedRoleForEmail(authUser.email)) {
-    jwHideGlobalLoader();
+    jwStrictHideWorkspaceLoader();
     hideAuthCallbackLoading?.();
     openAuthScreen('signup', safeRole);
     notify('⚠️ This Google email is authenticated, but no platform profile was found. Please choose your correct role to finish account setup.');
@@ -28745,8 +28592,8 @@ finishSecureAuthSession = async function(session, options = {}) {
     const finalRole = jwSafeRoleForAuth(authUser, synced, { ...options, intent });
     const previousRole = currentUser?.role;
     saveCurrentSessionUser(platformUserFromRecord(synced, authUser, finalRole));
-    refreshAppChromeAfterProfileUpdate(previousRole);
-    setTimeout(() => jwRefreshDashboardAfterLogin('profile-sync'), 250);
+    refreshAppChromeAfterProfileUpdate(previousRole,false);
+    if (previousRole !== currentUser.role) jwRefreshDashboardAfterLogin('profile-sync');
   })().catch(err => console.warn('Background profile sync failed:', err));
 
   return true;
@@ -29081,97 +28928,10 @@ document.addEventListener('pointerdown', function(e) {
   if (id) jwSaveTaskReturnPage(id, jwCurrentVisiblePageName());
 }, true);
 
-let __jwTaskHashPoll = null;
-
-function jwShowTaskHashWaitingPage(taskId) {
-  if (!currentUser || !taskId) return;
-  const wrap = document.getElementById('task-details-wrap');
-  try { navigate('task-details', { skipHistory: true }); } catch {}
-  if (wrap) {
-    wrap.innerHTML = typeof taskDetailLoaderHtml === 'function'
-      ? taskDetailLoaderHtml()
-      : jwGlobalLoadingInline('Opening task details...');
-  }
-  try { jwShowGlobalLoader('Loading task details...'); } catch {}
-}
-
-function jwOpenTaskFromHashWhenReady() {
-  const taskId = jwTaskIdFromLocation();
-  if (!taskId || !currentUser) return false;
-
-  if (typeof getTaskById === 'function' && getTaskById(taskId)) {
-    jwOpenDedicatedTaskPageOnly(taskId, { fast: true, skipHistory: true, fromHash: true, sameTab: true });
-    return true;
-  }
-
-  jwShowTaskHashWaitingPage(taskId);
-  return false;
-}
-
-function jwStartTaskHashPolling() {
-  if (__jwTaskHashPoll) return;
-  let attempts = 0;
-  jwOpenTaskFromHashWhenReady();
-  __jwTaskHashPoll = setInterval(() => {
-    attempts += 1;
-    if (jwOpenTaskFromHashWhenReady() || attempts > 80) {
-      clearInterval(__jwTaskHashPoll);
-      __jwTaskHashPoll = null;
-      if (attempts > 80) {
-        try { jwHideGlobalLoader(); } catch {}
-        notify('⚠️ The task is still loading. Please refresh this tab if it does not appear.');
-      }
-    }
-  }, 500);
-}
-
-if (typeof refreshTasks === 'function' && !refreshTasks.__jwFinalFastLoader) {
-  const __jwFinalRefreshTasks = refreshTasks;
-  refreshTasks = async function() {
-    let loaderTimer = null;
-    const shouldShowLoader = !!currentUser && document.getElementById('app-shell')?.style.display !== 'none';
-    if (shouldShowLoader) {
-      loaderTimer = setTimeout(() => {
-        try { jwShowGlobalLoader(jwTaskIdFromLocation() ? 'Loading task details...' : 'Loading tasks...'); } catch {}
-      }, 350);
-    }
-
-    try {
-      tasks = dedupeTasks(await dbGetTasks());
-      updateBadges();
-      setTimeout(() => { try { autoMarkLateTasks(true); } catch {} }, 900);
-      setTimeout(() => { try { autoSendTaskReminders(true); } catch {} }, 1800);
-      setTimeout(jwOpenTaskFromHashWhenReady, 40);
-      return tasks;
-    } finally {
-      if (loaderTimer) clearTimeout(loaderTimer);
-      if (!jwTaskIdFromLocation()) {
-        setTimeout(() => { try { jwHideGlobalLoader(); } catch {} }, 180);
-      }
-    }
-  };
-  refreshTasks.__jwFinalFastLoader = true;
-  refreshTasks.__jwPreviousRefresh = __jwFinalRefreshTasks;
-}
-
-if (jwTaskIdFromLocation()) {
-  setTimeout(jwStartTaskHashPolling, 250);
-  setTimeout(jwStartTaskHashPolling, 1200);
-}
-
-/* ---------- Boot safety ---------- */
+// Initial task links are resolved by getRefreshRoute and the workspace loader.
 setTimeout(() => {
   jwRemoveFooterSupportButtons();
   jwRemoveMobileRefreshButton();
-  try {
-    const raw = String(location.hash || '');
-    const match = raw.match(/^#task=(.+)$/);
-    if (match && currentUser) {
-      const id = decodeURIComponent(match[1]);
-      if (typeof getTaskById === 'function' && getTaskById(id)) openTaskDetailsPage(id, { fast: true, skipHistory: true, fromHash: true, sameTab: true });
-      else jwStartTaskHashPolling();
-    }
-  } catch {}
 }, 900);
 
 </script>
@@ -29280,10 +29040,7 @@ document.addEventListener('pointerdown',function(e){if(!window.currentUser)retur
 document.addEventListener('click',function(e){if(!window.currentUser)return;if(e.target.closest&&e.target.closest('#page-messages,#page-admin-student-messages,.modal-overlay'))return;var interactive=e.target.closest&&e.target.closest('button,a,input,select,textarea,label');if(interactive&&!interactive.classList.contains('order-link'))return;var c=e.target.closest&&e.target.closest('.order-link,.order-card,.bid-task-card,.task-card,[data-task-id],[data-order-id],tbody tr');if(!c)return;var id=extractTaskIdFromClickedElement(c);if(!id||!/^JW-/i.test(id))return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation&&e.stopImmediatePropagation();return openTaskDetailsPage(id)},true);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button,a');if(!b||!window.currentUser)return;var text=String(b.textContent||'').toLowerCase(),on=String(b.getAttribute('onclick')||'').toLowerCase();var likely=text.indexOf('view')>-1||text.indexOf('open full task')>-1||text.indexOf('read instructions')>-1||on.indexOf('empviewtask')>-1||on.indexOf('opentakeordermodal')>-1;if(!likely)return;var box=b.closest('tr,.order-card,.bid-task-card,.task-card,.modal,.card,[data-task-id],[data-order-id]');var id=extractTaskIdFromClickedElement(box||b);if(!id||!/^JW-/i.test(id))return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation&&e.stopImmediatePropagation();return openTaskDetailsPage(id)},true);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#page-task-details button');if(!b)return;var t=(b.textContent||'').trim().toLowerCase();if(t==='← back'||t==='back'||t.indexOf('back')>-1)returnFromTaskDetails(e)},true);
-if(typeof dbGetTasks==='function'&&!dbGetTasks.__jwLoader){var oldDb=dbGetTasks;dbGetTasks=async function(){try{jwShowGlobalLoader('Loading tasks...')}catch(e){}try{return await oldDb.apply(this,arguments)}finally{setTimeout(jwHideGlobalLoader,180)}};dbGetTasks.__jwLoader=true}
-if(typeof refreshTasks==='function'&&!refreshTasks.__jwLoader){var oldRt=refreshTasks;refreshTasks=async function(){try{jwShowGlobalLoader('Refreshing tasks...')}catch(e){}try{return await oldRt.apply(this,arguments)}finally{setTimeout(jwHideGlobalLoader,180)}};refreshTasks.__jwLoader=true}
-if(typeof launchApp==='function'&&!launchApp.__jwLoader){var oldLaunch=launchApp;launchApp=function(){try{jwShowGlobalLoader('Loading your workspace...')}catch(e){}var r=oldLaunch.apply(this,arguments);setTimeout(jwHideGlobalLoader,1100);setTimeout(jwPolishFloatingSupportButton,900);return r};launchApp.__jwLoader=true}
-setTimeout(function(){try{var m=String(location.hash||'').match(/^#task=(.+)$/);if(m&&window.currentUser)openTaskDetailsPage(decodeURIComponent(m[1]),{fast:true,skipHistory:true})}catch(e){}jwPolishFloatingSupportButton()},900);
+setTimeout(jwPolishFloatingSupportButton,900);
 })();
 
 
@@ -29420,80 +29177,6 @@ if (typeof dbGetUserByEmail === 'function' && !dbGetUserByEmail.__jwProfileCache
   dbGetUserByEmail.__jwProfileCachePatched = true;
 }
 
-/* Strengthen successful-login loading: show loader immediately after credentials/OAuth succeed and keep it until workspace render starts. */
-if (typeof finishSecureAuthSession === 'function' && !finishSecureAuthSession.__jwWorkspaceLoaderPatched) {
-  const _jwOrigFinishSecureAuthSession = finishSecureAuthSession;
-
-  finishSecureAuthSession = async function(session, options = {}) {
-    jwShowWorkspaceLoader('Signing you in...');
-    try {
-      const result = await _jwOrigFinishSecureAuthSession.apply(this, arguments);
-      if (result !== false) {
-        jwShowWorkspaceLoader('Preparing your workspace...');
-        setTimeout(() => jwShowWorkspaceLoader('Loading dashboard data...'), 450);
-        setTimeout(() => jwHideWorkspaceLoader(0), 2600);
-      } else {
-        jwHideWorkspaceLoader(0);
-      }
-      return result;
-    } catch (err) {
-      jwHideWorkspaceLoader(0);
-      throw err;
-    }
-  };
-
-  finishSecureAuthSession.__jwWorkspaceLoaderPatched = true;
-}
-
-if (typeof launchApp === 'function' && !launchApp.__jwPostLoginLoaderPatched) {
-  const _jwOrigLaunchAppForLoader = launchApp;
-
-  launchApp = function() {
-    jwShowWorkspaceLoader('Preparing your workspace...');
-    const result = _jwOrigLaunchAppForLoader.apply(this, arguments);
-
-    setTimeout(() => jwShowWorkspaceLoader('Loading dashboard data...'), 350);
-    setTimeout(() => {
-      jwClassicSupportButton();
-      jwHideWorkspaceLoader(0);
-    }, 1800);
-
-    return result;
-  };
-
-  launchApp.__jwPostLoginLoaderPatched = true;
-}
-
-/* When task lists are being fetched/refreshed, show the same classic blinking logo loader. */
-if (typeof refreshTasks === 'function' && !refreshTasks.__jwPostLoginLoaderPatched) {
-  const _jwOrigRefreshTasksForLoader = refreshTasks;
-
-  refreshTasks = async function() {
-    jwShowWorkspaceLoader('Loading tasks...');
-    try {
-      return await _jwOrigRefreshTasksForLoader.apply(this, arguments);
-    } finally {
-      jwHideWorkspaceLoader(220);
-    }
-  };
-
-  refreshTasks.__jwPostLoginLoaderPatched = true;
-}
-
-if (typeof dbGetTasks === 'function' && !dbGetTasks.__jwPostLoginLoaderPatched) {
-  const _jwOrigDbGetTasksForLoader = dbGetTasks;
-
-  dbGetTasks = async function() {
-    jwShowWorkspaceLoader('Retrieving tasks...');
-    try {
-      return await _jwOrigDbGetTasksForLoader.apply(this, arguments);
-    } finally {
-      jwHideWorkspaceLoader(220);
-    }
-  };
-
-  dbGetTasks.__jwPostLoginLoaderPatched = true;
-}
 
 /* Keep the loader from sticking forever on weak mobile networks. */
 setInterval(() => {
@@ -29568,8 +29251,8 @@ function jwStrictHideWorkspaceLoader() {
   document.body.classList.remove('jw-workspace-booting');
   document.body.classList.add('jw-workspace-ready');
   try {
-    if (typeof jwHideWorkspaceLoader === 'function') return jwHideWorkspaceLoader(0);
     if (typeof jwHideGlobalLoader === 'function') return jwHideGlobalLoader();
+    if (typeof jwHideWorkspaceLoader === 'function') return jwHideWorkspaceLoader(0);
   } catch {}
   const overlay = document.getElementById('jw-global-loading-overlay');
   if (overlay) {
@@ -29709,9 +29392,8 @@ jwHideGlobalLoader = function() {
 if (typeof launchApp === 'function' && !launchApp.__jwStrictWorkspaceBootPatched) {
   const __jwStrictOriginalLaunchApp = launchApp;
   launchApp = function() {
-    jwStrictShowWorkspaceLoader('Preparing your workspace...');
     const result = __jwStrictOriginalLaunchApp.apply(this, arguments);
-    setTimeout(() => jwStrictWorkspaceBoot('launch'), 40);
+    jwStrictWorkspaceBoot('launch');
     return result;
   };
   launchApp.__jwStrictWorkspaceBootPatched = true;
@@ -29720,13 +29402,10 @@ if (typeof launchApp === 'function' && !launchApp.__jwStrictWorkspaceBootPatched
 if (typeof finishSecureAuthSession === 'function' && !finishSecureAuthSession.__jwStrictWorkspaceBootPatched) {
   const __jwStrictOriginalFinishSecureAuthSession = finishSecureAuthSession;
   finishSecureAuthSession = async function(session, options = {}) {
-    jwStrictShowWorkspaceLoader('Signing you in...');
+    if (!document.documentElement.classList.contains('jw-booting')) jwStrictShowWorkspaceLoader('Signing you in...');
     try {
       const result = await __jwStrictOriginalFinishSecureAuthSession.apply(this, arguments);
-      if (result !== false && currentUser) {
-        jwStrictShowWorkspaceLoader('Preparing your workspace...');
-        setTimeout(() => jwStrictWorkspaceBoot('auth'), 60);
-      } else {
+      if (result === false || !currentUser) {
         __jwStrictWorkspaceBootCompleted = true;
         jwStrictHideWorkspaceLoader();
       }
@@ -29763,11 +29442,6 @@ if (typeof refreshTasks === 'function' && !refreshTasks.__jwStrictImmediateBadge
   refreshTasks.__jwStrictImmediateBadgesPatched = true;
 }
 
-setTimeout(() => {
-  try {
-    if (currentUser && !__jwStrictWorkspaceBootCompleted && !__jwStrictWorkspaceBootRunning) jwStrictWorkspaceBoot('existing-session');
-  } catch {}
-}, 900);
 
 
 
@@ -32653,13 +32327,14 @@ function jwResumeInbox(){
   jwInboxSyncTimer=setTimeout(async()=>{
     if(!currentUser || document.visibilityState==='hidden')return;
     const owner=jwUserKey();
-    _jwTaskSummaryCache.at=0;
-    await Promise.allSettled([jwRefreshLiveSnapshot(),jwRefreshNotificationsUI()]);
+    const startup = _jwWorkspaceBackgroundFlight;
+    if (!startup) _jwTaskSummaryCache.at=0;
+    await Promise.allSettled([startup || jwRefreshLiveSnapshot(),jwRefreshNotificationsUI()]);
     if(owner===jwUserKey())jwAlerts.schedule();
   },300);
 }
 window.addEventListener('online',jwResumeInbox);
-window.addEventListener('pageshow',jwResumeInbox);
+window.addEventListener('pageshow',event=>{ if(event.persisted) jwResumeInbox(); });
 document.addEventListener('visibilitychange',jwResumeInbox);
 
 
@@ -34471,6 +34146,7 @@ function jwReleaseWorkspaceAnimation() {
   document.body.classList.remove('jw-workspace-booting');
   document.body.classList.add('jw-workspace-ready');
   jwRestoreAuthenticatedWorkspaceShell();
+  if (document.documentElement.classList.contains('jw-booting')) finishInitialPageBoot(false);
   // Mobile launchApp historically opens a second, older data overlay. Always
   // release it together with the branded loader so a successful session can
   // never remain hidden behind either loading layer.
@@ -34498,7 +34174,7 @@ function jwApplyBackgroundWorkspaceResults(profileResult, taskResult) {
     };
     try {
       saveCurrentSessionUser(platformUserFromRecord(profile, authUser, profile.role || currentUser.role));
-      refreshAppChromeAfterProfileUpdate(previousRole);
+      refreshAppChromeAfterProfileUpdate(previousRole,false);
     } catch (err) {
       console.warn('Background profile render skipped:', err);
     }
@@ -34586,11 +34262,16 @@ jwStrictWorkspaceBoot = function(reason = 'login') {
 
   __jwStrictWorkspaceBootRunning = true;
   __jwStrictWorkspaceBootCompleted = false;
-  jwStrictShowWorkspaceLoader('Loading your workspace...');
+  if (!document.documentElement.classList.contains('jw-booting') &&
+      !document.body.classList.contains('jw-workspace-booting') &&
+      !document.getElementById('jw-global-loading-overlay')?.classList.contains('open')) {
+    jwStrictShowWorkspaceLoader('Loading your workspace...');
+  }
 
   const startedAt = Date.now();
   const work = jwLoadWorkspaceInBackground(reason);
   const release = () => {
+    if (!__jwStrictWorkspaceBootRunning) return;
     const remaining = Math.max(0, 650 - (Date.now() - startedAt));
     clearTimeout(_jwWorkspaceAnimationTimer);
     _jwWorkspaceAnimationTimer = setTimeout(jwReleaseWorkspaceAnimation, remaining);
@@ -36219,14 +35900,11 @@ function jwInitializeUxRefresh() {
     });
   });
   observer.observe(document.body, { childList:true, subtree:true, characterData:true });
-  if (currentUser) {
-    buildSidebar();
-    buildTopbar();
-    subscribeRealtime();
-  }
   jwEnforceAdminRoute();
 }
 
+// Start once all route renderers and session handlers are installed.
+jwStartApplication();
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', jwInitializeUxRefresh, { once:true });
 } else {
