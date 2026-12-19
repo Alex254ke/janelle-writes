@@ -14798,6 +14798,7 @@ body.dark-mode .jw-live-indicator {
 <script src="/assets/inbox-alerts.js"></script>
 <link rel="stylesheet" href="/assets/bid-chat.css">
 <link rel="stylesheet" href="/assets/studio.css?v=2">
+<link rel="stylesheet" href="/assets/notification-studio.css?v=1">
 <script src="/assets/bid-chat.js"></script>
 <script>
 // Session restoration can navigate to an operations page synchronously.
@@ -29612,18 +29613,16 @@ function jwWriteSeenKeys(set) {
   } catch {}
 }
 
-function jwNotificationIcon(type) {
-  const map = {
-    revision: '↻',
-    bid: '✎',
-    assigned: '✓',
-    paid: '₵',
-    submitted: '↑',
-    message: '✉',
-    wallet: '₵',
-    dispute: '⚖'
+function jwNotificationIcon(kind) {
+  const icons = {
+    assigned:'clipboard-check', order:'file-earmark-plus', submitted:'file-earmark-check',
+    message:'chat-dots-fill', sent:'send', bid:'person-plus', review:'star-fill',
+    completed:'check-circle-fill', paid:'credit-card', wallet:'wallet2', revision:'pencil-square',
+    deadline:'clock-history', reminder:'alarm', dispute:'flag-fill', cancelled:'x-circle',
+    upload:'cloud-arrow-up', warning:'exclamation-triangle', error:'exclamation-circle',
+    login:'shield-check', success:'check2-circle', missed:'bell-fill'
   };
-  return map[type] || '•';
+  return Object.hasOwn(icons,kind) ? icons[kind] : 'bell';
 }
 
 function jwTimeAgo(iso) {
@@ -29708,31 +29707,87 @@ function jwUnreadNotificationCount() {
 function jwEnsureNotificationPanel() {
   let panel = document.getElementById('jw-notification-panel');
   if (panel) return panel;
-
-  panel = document.createElement('div');
+  panel = document.createElement('section');
   panel.id = 'jw-notification-panel';
   panel.className = 'jw-notification-panel';
+  panel.setAttribute('aria-label','Notifications');
   panel.innerHTML = `
     <div class="jw-notification-head">
+      <span class="jw-bell-tile" aria-hidden="true"><i class="bi bi-bell-fill"></i></span>
       <div>
-        <div class="jw-notification-title">Notifications</div>
-        <div class="text-muted" style="font-size:11px;">Live updates from your workspace</div>
+        <h2 class="jw-notification-title">Notifications</h2>
+        <div class="jw-alert-summary" aria-live="polite"></div>
       </div>
-      <div class="jw-notification-actions">
-        <button class="btn btn-outline btn-sm" onclick="jwMarkNotificationsRead()">Mark read</button>
-        <button class="btn btn-outline btn-sm" onclick="jwToggleNotifications(false)">✕</button>
+      <button type="button" class="jw-dismiss" aria-label="Close notifications"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </div>
+    <div class="jw-alert-tools">
+      <div class="jw-alert-switch" role="group" aria-label="Filter workspace alerts">
+        <button type="button" data-view="all" aria-pressed="true">All</button>
+        <button type="button" data-view="unread" aria-pressed="false">Unread</button>
       </div>
+      <button type="button" class="jw-read-alerts"><i class="bi bi-check2-all" aria-hidden="true"></i> Mark alerts read</button>
     </div>
     <div class="jw-notification-list" id="jw-notification-list"></div>
   `;
+  panel.querySelector('.jw-dismiss').onclick = () => {
+    jwToggleNotifications(false);
+    const trigger = document.querySelector('#jw-notification-button');
+    (trigger?.offsetWidth ? trigger : document.querySelector('.mobile-notification-action'))?.focus();
+  };
+  panel.querySelector('.jw-read-alerts').onclick = () => jwMarkNotificationsRead();
+  panel.querySelectorAll('[data-view]').forEach(button => {
+    button.onclick = () => {
+      panel.dataset.view = button.dataset.view;
+      panel.querySelectorAll('[data-view]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      jwRenderNotifications();
+      panel.querySelector('.jw-notification-list').scrollTop = 0;
+    };
+  });
+  panel.querySelector('.jw-notification-list').onclick = event => {
+    const button = event.target.closest('button[data-alert-id]');
+    if (!button) return;
+    if (button.hasAttribute('data-open')) jwOpenNotification(button.dataset.alertId);
+    else jwMarkOneNotificationRead(button.dataset.alertId);
+  };
   document.body.appendChild(panel);
   jwAlerts.mount(panel);
   return panel;
 }
-function jwNotificationTarget(n) {
-  if (n.taskId) return `openTaskDetailsPage('${escJS(n.taskId)}')`;
-  if (n.page) return `navigate('${escJS(n.page)}')`;
-  return '';
+
+function jwAlertText(value) {
+  // Repair legacy punctuation for display only. Keep the original record intact.
+  return String(value ?? '').replace(/â€(?:”|“)|â\u0080[\u0093\u0094]/g, '—')
+    .replace(/â€™/g,"’").replace(/Â·/g,'·');
+}
+
+function jwAlertFeed(list, unreadOnly, now = new Date()) {
+  const visible = unreadOnly ? list.filter(n => n.unread) : list;
+  if (!visible.length) return `<div class="jw-notification-empty">
+    <i class="bi bi-${unreadOnly ? 'check-circle' : 'bell'}" aria-hidden="true"></i>
+    <strong>${unreadOnly ? 'All alerts read' : 'No alerts yet'}</strong>
+    ${unreadOnly ? 'Choose All to see earlier activity.' : 'Order updates, bids and payments will appear here.'}</div>`;
+  const today = new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const yesterday = new Date(now.getFullYear(),now.getMonth(),now.getDate()-1);
+  let group = '';
+  return visible.map(n => {
+    const date = new Date(n.at);
+    const label = date >= today ? 'Today' : date >= yesterday ? 'Yesterday' : 'Earlier';
+    const heading = group === label ? '' : '<h3 class="jw-alert-day">'+label+'</h3>';
+    group = label;
+    const kind = jwAlerts.kind(n.type,n.title);
+    const target = n.taskId || n.page || n.metadata?.bidChat;
+    const time = Number.isFinite(date.getTime()) ? `<time class="jw-notification-time" datetime="${date.toISOString()}" title="${esc(date.toLocaleString())}">${esc(jwTimeAgo(n.at))}</time>` : '';
+    const tag = target || n.unread ? 'button' : 'div';
+    const action = tag === 'button' ? `type="button" data-alert-id="${esc(n.id)}" ${target ? 'data-open' : ''}` : '';
+    return `${heading}<${tag} class="jw-notification-item ${n.unread ? 'unread' : ''}" data-kind="${esc(kind)}" ${action}>
+      <span class="jw-notification-dot" aria-hidden="true"><i class="bi bi-${jwNotificationIcon(kind)}"></i></span>
+      <span class="jw-notification-body">
+        <span class="jw-notification-item-title">${esc(jwAlertText(n.title))}</span>
+        <span class="jw-notification-item-text">${esc(jwAlertText(n.body))}</span>
+        <span class="jw-alert-foot">${time}${n.unread ? '<span class="jw-new-alert">Unread</span>' : ''}${target ? '<i class="bi bi-arrow-up-right" aria-hidden="true"></i>' : ''}</span>
+      </span>
+    </${tag}>`;
+  }).join('');
 }
 
 function jwRenderNotifications() {
@@ -29740,26 +29795,21 @@ function jwRenderNotifications() {
   jwAlerts.draw();
   const listEl = document.getElementById('jw-notification-list');
   const list = jwReadNotifications();
-
-  if (listEl) {
-    if (!list.length) {
-      listEl.innerHTML = `<div class="jw-notification-empty">No notifications yet. You will see task revisions, bids, assignments, submissions, payments, and important updates here.</div>`;
-    } else {
-      listEl.innerHTML = list.map(n => {
-        const target = jwNotificationTarget(n);
-        return `<div class="jw-notification-item ${n.unread ? 'unread' : ''} ${n.type === 'message' ? 'chat-alert' : ''}" ${target ? `onclick="jwOpenNotification('${escJS(n.id)}')"` : `onclick="jwMarkOneNotificationRead('${escJS(n.id)}')"`}>
-          <div class="jw-notification-dot">${esc(jwNotificationIcon(n.type))}</div>
-          <div class="jw-notification-body">
-            <div class="jw-notification-item-title">${esc(n.title)}</div>
-            <div class="jw-notification-item-text">${esc(n.body || '')}</div>
-            <div class="jw-notification-time">${esc(jwTimeAgo(n.at))}</div>
-          </div>
-        </div>`;
-      }).join('');
+  const count = list.filter(n => n.unread).length;
+  panel.querySelector('.jw-alert-summary').textContent = count ? count + ' unread alert' + (count === 1 ? '' : 's') : 'No unread alerts';
+  panel.querySelector('.jw-read-alerts').disabled = !count;
+  const markup = jwAlertFeed(list,panel.dataset.view === 'unread');
+  if (listEl._feed !== markup) {
+    const focused = listEl.contains(document.activeElement) ? document.activeElement.dataset.alertId : null;
+    const top = listEl.scrollTop;
+    listEl.innerHTML = markup;
+    listEl._feed = markup;
+    listEl.scrollTop = top;
+    if (focused) {
+      const next = [...listEl.querySelectorAll('button')].find(el => el.dataset.alertId === focused);
+      (next || panel.querySelector('[aria-pressed=true]'))?.focus({preventScroll:true});
     }
   }
-
-  const count = jwUnreadNotificationCount();
   document.querySelectorAll('#jw-notification-count, #jw-notification-count-mobile').forEach(el => {
     el.textContent = count > 99 ? '99+' : String(count);
     el.classList.toggle('show', count > 0);
@@ -30055,6 +30105,11 @@ setInterval(() => {
 }, 6000);
 
 // Close panel when clicking outside.
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !event.defaultPrevented) {
+    document.querySelector('#jw-notification-panel.open .jw-dismiss')?.click();
+  }
+});
 document.addEventListener('click', function(e) {
   const panel = document.getElementById('jw-notification-panel');
   if (!panel?.classList.contains('open')) return;

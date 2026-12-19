@@ -3,6 +3,34 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../assets/inbox-alerts.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+function feedFixture(){
+  const context={jwAlerts:fixture().app,esc:v=>String(v).replaceAll('<','&lt;').replaceAll('"','&quot;')};
+  const block=(from,to)=>html.slice(html.indexOf('function '+from+'('),html.indexOf('function '+to+'('));
+  vm.runInNewContext(block('jwNotificationIcon','jwPlayNotificationSound')+block('jwAlertText','jwRenderNotifications'),context);
+  return context.jwAlertFeed;
+}
+test('notification centre groups dates at local midnight, filters read alerts and preserves records',()=>{
+  const feed=feedFixture();
+  const now=new Date(2026,9,10,0,1);
+  const rows=[
+    Object.freeze({id:1,at:now,type:'assigned',title:'Task assigned',taskId:'A',unread:true}),
+    Object.freeze({id:2,at:new Date(2026,9,9,23,59),type:'review',title:'New review received',body:'A â€” a 5-star review',unread:false}),
+    Object.freeze({id:3,at:new Date(2026,8,1),type:'paid',title:'Payment',unread:false})
+  ];
+  const all=feed(rows,false,now);
+  assert.match(all,/Today[\s\S]+bi-clipboard-check[\s\S]+Yesterday[\s\S]+bi-star-fill[\s\S]+A — a 5-star review[\s\S]+Earlier/);
+  const unread=feed(rows,true,now);
+  assert.match(unread,/data-alert-id="1" data-open/);
+  assert.doesNotMatch(unread,/Yesterday|Earlier|Payment|review/);
+  assert.match(feed(rows.slice(1),true,now),/All alerts read/);
+  assert.match(feed([],false,now),/No alerts yet/);
+});
+test('alert markup escapes titles, IDs and body; bid chat keeps its open action',()=>{
+  const output=feedFixture()([{id:'a"b',type:'message',title:'<img>',body:'<script>',metadata:{bidChat:true}}],false);
+  assert.match(output,/data-alert-id="a&quot;b" data-open/);
+  assert.doesNotMatch(output,/<img>|<script>/);
+});
 const storage=()=>{
   const data=new Map();
   return {getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
