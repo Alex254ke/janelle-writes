@@ -2,7 +2,7 @@
 <html lang="en" class="jw-booting">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 <title>Janelle Writes! — Professional Writing Platform</title>
 <link rel="canonical" href="https://www.janellewrites.it.com/">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20x2%3D%221%22%20y1%3D%220%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%230f1923%22/%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23173142%22/%3E%0A%20%20%20%20%3C/linearGradient%3E%0A%20%20%3C/defs%3E%0A%20%20%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%2256%22%20height%3D%2256%22%20rx%3D%2214%22%20fill%3D%22url%28%23bg%29%22/%3E%0A%20%20%3Crect%20x%3D%224.75%22%20y%3D%224.75%22%20width%3D%2254.5%22%20height%3D%2254.5%22%20rx%3D%2213.25%22%20fill%3D%22none%22%20stroke%3D%22%2352c4b8%22%20stroke-opacity%3D%22.22%22%20stroke-width%3D%221.5%22/%3E%0A%20%20%3Ctext%20x%3D%2220%22%20y%3D%2246%22%20font-size%3D%2238%22%20font-weight%3D%22900%22%20font-family%3D%22Georgia%2C%20%27Times%20New%20Roman%27%2C%20serif%22%20fill%3D%22%23ffffff%22%3EJ%3C/text%3E%0A%3C/svg%3E">
@@ -14281,7 +14281,6 @@ body.dark-mode .jw-live-indicator {
         <div id="msg-conversation-list" class="message-conversation-list"></div>
       </div>
       <div class="message-panel">
-        <button class="mobile-thread-back" onclick="closeMobileMessageThreadView()">← Conversations</button>
         <div id="msg-thread-title" style="font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:700;margin-bottom:10px;color:var(--ink);">Messages</div>
         <div id="msg-order-summary" class="text-muted" style="line-height:1.6;">Open a previous conversation or message directly from an order.</div>
         <div id="msg-thread" class="message-thread"><div class="empty-state"><div class="empty-icon">💬</div><p>Select an assigned order to start messaging.</p></div></div>
@@ -14290,7 +14289,7 @@ body.dark-mode .jw-live-indicator {
             <option value="student">Reply to student</option>
             <option value="writer">Reply to writer</option>
           </select>
-          <textarea class="form-textarea" id="msg-input" rows="2" maxlength="5000" aria-label="Task message" placeholder="Write a message... (Enter to send, Shift+Enter for a new line)"></textarea>
+          <textarea class="form-textarea" id="msg-input" rows="2" maxlength="5000" aria-label="Task message" placeholder="Write a message…" title="Enter to send, Shift+Enter for a new line"></textarea>
           <button class="btn btn-primary" onclick="sendTaskMessage()" aria-label="Send message"><i class="bi bi-send" aria-hidden="true"></i><span>Send</span></button>
         </div>
         <div class="jw-message-safety"><i class="bi bi-shield-lock" aria-hidden="true"></i> For your protection, keep contact details and task communication inside Janelle Writes.</div>
@@ -14799,6 +14798,8 @@ body.dark-mode .jw-live-indicator {
 <link rel="stylesheet" href="/assets/bid-chat.css">
 <link rel="stylesheet" href="/assets/studio.css?v=2">
 <link rel="stylesheet" href="/assets/notification-studio.css?v=1">
+<link rel="stylesheet" href="/assets/workspace-fit.css?v=1">
+<script defer src="/assets/chat-viewport.js?v=1"></script>
 <script src="/assets/bid-chat.js"></script>
 <script>
 // Session restoration can navigate to an operations page synchronously.
@@ -20591,9 +20592,7 @@ function loadMessageThread() {
     return;
   }
   jwChatMarkup(title, `${esc(t.id)} — ${esc(t.subject)}`);
-  jwChatMarkup(summary, isStudentOrder(t)
-    ? `<strong>${esc(t.subject)}</strong><br>Status: ${statusBadgeForTask(t)}<br>Support: Janelle Writes Admin<br>Writer: ${esc(t.taken_by_name || t.taken_by || 'Unassigned')}`
-    : `<strong>${esc(t.subject)}</strong><br>Status: ${statusBadgeForTask(t)}<br>Employer: ${esc(t.posted_by_name || t.posted_by || '—')}<br>Writer: ${esc(t.taken_by_name || t.taken_by || 'Unassigned')}`);
+  jwChatMarkup(summary, `${statusBadgeForTask(t)} · ${esc(conversationOtherName(t))}`);
   markTaskMessagesRead(t);
   const messages = messagesOldestFirst(visibleMessagesForCurrentUser(t));
   const currentOption = Array.from(document.getElementById('msg-order-select').options).find(opt => opt.value === t.id);
@@ -21341,69 +21340,7 @@ const jwStartApplication = (function init() {
 </script>
 <script>
 // Frontend helpers moved out of the external Supabase script tag so browsers execute them.
-// Mobile-only message layout: show selected thread as a full screen conversation.
-function isMobileMessageLayout() {
-  return window.matchMedia && window.matchMedia('(max-width: 800px)').matches;
-}
-
-function openMobileMessageThreadView() {
-  const shell = document.querySelector('#page-messages .message-shell');
-  if (shell && isMobileMessageLayout()) {
-    shell.classList.add('mobile-thread-open');
-    setTimeout(() => {
-      const panel = document.querySelector('#page-messages .message-panel');
-      if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 40);
-  }
-}
-
-function closeMobileMessageThreadView() {
-  const shell = document.querySelector('#page-messages .message-shell');
-  if (shell) shell.classList.remove('mobile-thread-open');
-}
-
-window.addEventListener('resize', () => {
-  const shell = document.querySelector('#page-messages .message-shell');
-  if (shell && !isMobileMessageLayout()) shell.classList.remove('mobile-thread-open');
-});
-
-
-// Mobile message conversation click handler.
-// On phones, tapping any conversation item opens only that thread and hides the conversation list.
-document.addEventListener('click', function(e) {
-  const item = e.target.closest('.message-list-item, .message-conversation-item, .message-order-item, [data-message-thread], [data-conversation-id], [onclick*="openMessage"], [onclick*="selectMessage"], [onclick*="openThread"], [onclick*="selectThread"]');
-  const inMessagesPage = e.target.closest('#page-messages');
-  if (inMessagesPage && item && isMobileMessageLayout()) {
-    setTimeout(openMobileMessageThreadView, 80);
-  }
-});
-
-
-// Keep general Messages page as an inbox on mobile, unless opened directly from an order.
-if (typeof navigate === 'function' && !window.__jwNavigateMobileMessagePatched) {
-  window.__jwNavigateMobileMessagePatched = true;
-  const __jwOriginalNavigate = navigate;
-  navigate = function(page, options) {
-    const result = __jwOriginalNavigate.apply(this, arguments);
-    if (page === 'messages' || page === 'emp-messages' || page === 'writer-messages') {
-      const directOrder = options && (options.orderId || options.taskId || options.threadId);
-      if (!directOrder) setTimeout(closeMobileMessageThreadView, 30);
-    }
-    return result;
-  };
-}
-
-
-// If Message is clicked from an order/action button on mobile, open the selected order conversation as the full thread view.
-document.addEventListener('click', function(e) {
-  const btn = e.target.closest('button, .btn, a');
-  if (!btn || !isMobileMessageLayout()) return;
-  const label = (btn.textContent || '').toLowerCase();
-  const action = (btn.getAttribute('onclick') || '').toLowerCase();
-  if ((label.includes('message') || action.includes('message')) && !btn.closest('.message-sidebar')) {
-    setTimeout(openMobileMessageThreadView, 220);
-  }
-});
+// openMessagesForTask chooses the dedicated mobile room or desktop inbox.
 
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -22978,7 +22915,6 @@ function adminOpenStudentOrderMessages(id) {
   navigate('admin-student-messages');
   setTimeout(() => {
     if (!window.matchMedia?.('(max-width: 820px)').matches) return;
-    if (typeof jwRestoreMessagePanelHome === 'function') jwRestoreMessagePanelHome('admin-student');
     document.getElementById('page-admin-student-messages')?.classList.add('jw-admin-mobile-chat-open');
   }, 120);
 }
@@ -23069,7 +23005,6 @@ function adminSelectStudentMessageThread(id) {
       ? jwFinalMobileView()
       : window.matchMedia?.('(max-width: 820px)').matches;
     if (!mobile) return;
-    if (typeof jwRestoreMessagePanelHome === 'function') jwRestoreMessagePanelHome('admin-student');
     document.getElementById('page-admin-student-messages')?.classList.add('jw-admin-mobile-chat-open');
     markTaskMessagesRead(getTaskById(id));
   }, 120);
@@ -23077,7 +23012,6 @@ function adminSelectStudentMessageThread(id) {
 
 function jwCloseAdminMobileChat() {
   document.getElementById('page-admin-student-messages')?.classList.remove('jw-admin-mobile-chat-open');
-  if (typeof jwRestoreMessagePanelHome === 'function') jwRestoreMessagePanelHome('admin-student');
   _adminStudentMessageTaskId = null;
   renderAdminStudentMessagesPage();
 }
@@ -26277,190 +26211,8 @@ renderStudentDashboard = function() {
 
 
 
-// ══════════════════════════════════════════════════════
-//  MOBILE: OPEN MESSAGE THREAD DIRECTLY BELOW SELECTED CARD
-// ══════════════════════════════════════════════════════
-const _jwMessageInlineState = {};
-
-function jwIsMobileMessageInlineView() {
-  return window.matchMedia && window.matchMedia('(max-width: 800px)').matches;
-}
-
-function jwMessageInlineConfig(kind) {
-  if (kind === 'admin-student') {
-    return {
-      key: 'adminStudent',
-      page: '#page-admin-student-messages',
-      list: '#admin-student-msg-list',
-      panel: '.message-panel'
-    };
-  }
-  return {
-    key: 'standard',
-    page: '#page-messages',
-    list: '#msg-conversation-list',
-    panel: '.message-panel'
-  };
-}
-
-function jwEnsureMessagePanelHome(kind) {
-  const cfg = jwMessageInlineConfig(kind);
-  const page = document.querySelector(cfg.page);
-  if (!page) return null;
-
-  let panel = _jwMessageInlineState[cfg.key]?.panel || page.querySelector(cfg.panel);
-  if (!panel) return null;
-
-  let home = _jwMessageInlineState[cfg.key]?.home;
-  if (!home || !home.isConnected) {
-    home = document.createComment('jw-message-panel-home-' + cfg.key);
-    panel.parentNode.insertBefore(home, panel);
-    _jwMessageInlineState[cfg.key] = { panel, home };
-  }
-
-  return _jwMessageInlineState[cfg.key];
-}
-
-function jwRestoreMessagePanelHome(kind) {
-  const cfg = jwMessageInlineConfig(kind);
-  const state = jwEnsureMessagePanelHome(kind);
-  if (!state?.panel || !state?.home?.parentNode) return;
-
-  const panel = state.panel;
-  const home = state.home;
-  panel.classList.remove('jw-mobile-inline-message-panel');
-  const list = document.querySelector(cfg.page + ' .message-conversation-list');
-  if (list) list.classList.remove('jw-mobile-inline-message-active');
-
-  if (panel.parentNode !== home.parentNode || panel.previousSibling !== home) {
-    home.parentNode.insertBefore(panel, home.nextSibling);
-  }
-
-  const shell = document.querySelector(cfg.page + ' .message-shell');
-  if (shell) shell.classList.remove('mobile-thread-open');
-}
-
-function jwPlaceMessagePanelBelowActiveCard(kind) {
-  const cfg = jwMessageInlineConfig(kind);
-  const page = document.querySelector(cfg.page);
-  if (!page) return;
-  if (!jwIsMobileMessageInlineView()) {
-    jwRestoreMessagePanelHome(kind);
-    return;
-  }
-
-  const state = jwEnsureMessagePanelHome(kind);
-  if (!state?.panel) return;
-
-  const list = page.querySelector(cfg.list);
-  const active = list?.querySelector('.message-conversation-card.active');
-  if (!list || !active) {
-    jwRestoreMessagePanelHome(kind);
-    return;
-  }
-
-  state.panel.classList.add('jw-mobile-inline-message-panel');
-  list.classList.add('jw-mobile-inline-message-active');
-  active.insertAdjacentElement('afterend', state.panel);
-
-  const shell = page.querySelector('.message-shell');
-  if (shell) shell.classList.remove('mobile-thread-open');
-
-  setTimeout(() => {
-    try {
-      active.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch {}
-  }, 70);
-}
-
-function jwPlaceAllOpenMobileMessagePanels() {
-  if (document.getElementById('page-messages')?.classList.contains('active')) {
-    jwPlaceMessagePanelBelowActiveCard('standard');
-  }
-  if (document.getElementById('page-admin-student-messages')?.classList.contains('active')) {
-    jwPlaceMessagePanelBelowActiveCard('admin-student');
-  }
-}
-
-// Patch standard messages.
-if (typeof loadMessageThread === 'function' && !loadMessageThread.__jwMobileInlinePatched) {
-  const _jwInlineOrigLoadMessageThread = loadMessageThread;
-  loadMessageThread = function() {
-    jwRestoreMessagePanelHome('standard');
-    const result = _jwInlineOrigLoadMessageThread.apply(this, arguments);
-    setTimeout(() => jwPlaceMessagePanelBelowActiveCard('standard'), 60);
-    return result;
-  };
-  loadMessageThread.__jwMobileInlinePatched = true;
-}
-
-if (typeof selectMessageThread === 'function' && !selectMessageThread.__jwMobileInlinePatched) {
-  const _jwInlineOrigSelectMessageThread = selectMessageThread;
-  selectMessageThread = function(id) {
-    jwRestoreMessagePanelHome('standard');
-    const result = _jwInlineOrigSelectMessageThread.apply(this, arguments);
-    setTimeout(() => jwPlaceMessagePanelBelowActiveCard('standard'), 70);
-    return result;
-  };
-  selectMessageThread.__jwMobileInlinePatched = true;
-}
-
-// Override older "full thread" mobile behavior so it now opens inline below the selected card.
-if (typeof openMobileMessageThreadView === 'function') {
-  openMobileMessageThreadView = function() {
-    jwPlaceMessagePanelBelowActiveCard('standard');
-  };
-}
-
-if (typeof closeMobileMessageThreadView === 'function') {
-  closeMobileMessageThreadView = function() {
-    jwRestoreMessagePanelHome('standard');
-  };
-}
-
-// Patch admin student messages.
-if (typeof renderAdminStudentMessagesPage === 'function' && !renderAdminStudentMessagesPage.__jwMobileInlinePatched) {
-  const _jwInlineOrigRenderAdminStudentMessagesPage = renderAdminStudentMessagesPage;
-  renderAdminStudentMessagesPage = function() {
-    jwRestoreMessagePanelHome('admin-student');
-    const result = _jwInlineOrigRenderAdminStudentMessagesPage.apply(this, arguments);
-    setTimeout(() => jwPlaceMessagePanelBelowActiveCard('admin-student'), 70);
-    return result;
-  };
-  renderAdminStudentMessagesPage.__jwMobileInlinePatched = true;
-}
-
-if (typeof adminSelectStudentMessageThread === 'function' && !adminSelectStudentMessageThread.__jwMobileInlinePatched) {
-  const _jwInlineOrigAdminSelectStudentMessageThread = adminSelectStudentMessageThread;
-  adminSelectStudentMessageThread = function(id) {
-    jwRestoreMessagePanelHome('admin-student');
-    const result = _jwInlineOrigAdminSelectStudentMessageThread.apply(this, arguments);
-    setTimeout(() => jwPlaceMessagePanelBelowActiveCard('admin-student'), 70);
-    return result;
-  };
-  adminSelectStudentMessageThread.__jwMobileInlinePatched = true;
-}
-
-window.addEventListener('resize', () => {
-  if (!jwIsMobileMessageInlineView()) {
-    jwRestoreMessagePanelHome('standard');
-    jwRestoreMessagePanelHome('admin-student');
-  } else {
-    setTimeout(jwPlaceAllOpenMobileMessagePanels, 80);
-  }
-});
-
-document.addEventListener('click', function(e) {
-  const standardCard = e.target.closest('#page-messages .message-conversation-card');
-  if (standardCard && jwIsMobileMessageInlineView()) {
-    setTimeout(() => jwPlaceMessagePanelBelowActiveCard('standard'), 90);
-  }
-
-  const adminCard = e.target.closest('#page-admin-student-messages .message-conversation-card');
-  if (adminCard && jwIsMobileMessageInlineView()) {
-    setTimeout(() => jwPlaceMessagePanelBelowActiveCard('admin-student'), 90);
-  }
-});
+// Dedicated rooms and the admin chat view own mobile navigation. Never move
+// a live composer into the conversation list when the keyboard resizes the page.
 
 
 

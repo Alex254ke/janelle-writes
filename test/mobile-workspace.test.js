@@ -4,6 +4,32 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+test('chat follows a panned keyboard viewport, preserves reading position and resets on blur', () => {
+  const src=readFileSync(new URL('../assets/chat-viewport.js',import.meta.url),'utf8');
+  const handlers={}, styles=new Map(), classes=new Set();
+  const thread={scrollHeight:850,clientHeight:300,scrollTop:112};
+  const container={
+    querySelector:()=>thread, classList:{add:key=>classes.add(key),remove:key=>classes.delete(key)},
+    style:{setProperty:(key,v)=>styles.set(key,v),removeProperty:key=>styles.delete(key)}
+  };
+  const addEventListener=(name,fn)=>{handlers[name]=fn};
+  const viewport={height:740,scale:1,offsetTop:0,addEventListener};
+  const document={addEventListener,activeElement:{closest:()=>({closest:()=>container})}};
+  const win={visualViewport:viewport,matchMedia:()=>({matches:true}),addEventListener};
+  let frame;
+  vm.runInNewContext(src,{window:win,document,requestAnimationFrame:fn=>{frame=fn;return 1}});
+  handlers.focusin();frame();
+  assert.ok(classes.has('chat-typing'));
+  viewport.height=362;viewport.offsetTop=51;
+  handlers.resize();handlers.scroll();frame();
+  assert.equal(styles.get('--visible-height'),'362px');
+  assert.equal(styles.get('--visible-top'),'51px');
+  assert.equal(thread.scrollTop,112);
+  document.activeElement=null;
+  handlers.focusout();frame();
+  assert.equal(styles.size,0);
+  assert.equal(classes.size,0);
+});
 function source(name, next) {
   const start = html.indexOf(`function ${name}(`);
   assert.ok(start >= 0);

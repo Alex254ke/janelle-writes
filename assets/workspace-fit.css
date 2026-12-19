@@ -1,0 +1,157 @@
+/* Fit the workspace to the window, without scaling the page or the user's text. */
+@media(min-width:901px) {
+  #app-shell { --sidebar-w:clamp(208px,17.5vw,236px) }
+  #app-shell .sidebar-brand { min-height:64px; padding:12px }
+  #app-shell .sidebar .brand-title { font-size:19px }
+  #app-shell .sidebar .brand-sub { font-size:9px; letter-spacing:1px }
+  #app-shell .sidebar-user { margin:8px; padding:8px; gap:7px }
+  #app-shell .sidebar-nav { padding:0 7px 8px }
+  #app-shell .sidebar-nav .nav-section { margin:12px 8px 5px }
+  #app-shell .sidebar-nav .nav-item { min-height:38px; padding:5px 8px; gap:8px; margin:2px 0 }
+  #app-shell .sidebar-nav .nav-item .icon { width:26px; height:26px; flex:0 0 26px }
+  #app-shell .sidebar-footer { padding:8px }
+  #app-shell .sidebar-footer :is(a,button) { min-height:36px; padding:6px }
+}
+@media(min-width:821px) {
+  #app-shell .main .topbar { height:56px; min-height:56px; padding:0 18px }
+  #app-shell .topbar #topbar-actions .btn { min-height:34px; padding:7px 11px }
+  #app-shell .main .page.content { padding:16px clamp(16px,1.65vw,28px) 24px; max-width:1380px }
+  #app-shell .page .section-header { margin-bottom:14px }
+  #app-shell .page .section-title { font-size:26px }
+  #app-shell .page .table-wrap :is(th,td) { padding-block:10px }
+  #app-shell .page .ops header { padding:16px 20px; margin-bottom:14px }
+  #app-shell .page .ops-grid button { padding:14px }
+  #app-shell .jw-dashboard .hero-banner { padding:16px 21px; margin-bottom:13px; border-radius:16px }
+  #app-shell .jw-dashboard .hero-text h1 { font-size:34px; line-height:1.1 }
+  #app-shell .jw-dashboard .premium-hero-eyebrow { margin-bottom:5px }
+  #app-shell .jw-dashboard .hero-text p { margin-top:5px; font-size:13px }
+  #app-shell .jw-dashboard .premium-hero-actions { margin-top:12px; gap:8px }
+  #app-shell .jw-dashboard .premium-hero-actions .btn { min-height:34px; padding:7px 12px }
+  #app-shell .jw-dashboard .dashboard-metrics { gap:10px; margin-bottom:15px }
+  #app-shell .jw-dashboard .dashboard-metrics .stat-card {
+    display:grid; grid-template-columns:auto minmax(0,1fr); align-content:center; align-items:center;
+    gap:3px 12px; min-height:82px; padding:12px 14px; border-radius:14px;
+  }
+  #app-shell .jw-dashboard .stat-card .stat-icon { grid-row:span 2; margin:0; width:34px; height:34px }
+  #app-shell .jw-dashboard .stat-card .stat-value { font-size:24px; overflow-wrap:anywhere }
+  #app-shell .jw-dashboard .stat-card .stat-label { margin:0; font-size:10px; letter-spacing:.03em }
+  #app-shell .jw-dashboard :is(.premium-focus-panel,.premium-insight-panel,.qa-card) { padding:15px; min-height:0 }
+  #app-shell .jw-dashboard .premium-work-item { padding:11px }
+  #app-shell :is(#page-messages,#page-admin-student-messages,#page-bid-requests,#page-writer-bids) :is(.jw-message-page-head,.section-header) {
+    min-height:64px; padding:10px 106px 10px 18px; margin-bottom:12px;
+    background-size:96px auto,cover!important; background-position:right 6px center,center!important; border-radius:16px;
+  }
+  #app-shell :is(#page-messages,#page-admin-student-messages,#page-bid-requests,#page-writer-bids) .section-title { font-size:22px }
+  #app-shell :is(.jw-message-page-head,#page-writer-bids>.section-header,#page-bid-requests>.section-header) :is(.jw-message-eyebrow,.writer-page-kicker,p) { display:none }
+  #app-shell :is(.studio-tools,.writer-bids-tools) { margin:10px 0 }
+  #app-shell :is(.studio-filters,.writer-bid-filters,.jw-message-filters) { padding:3px }
+  #app-shell :is(.studio-filters,.writer-bid-filters,.jw-message-filters) button { min-height:32px; padding:6px 10px }
+  #app-shell :is(#writer-bids-search,#bid-desk-search,.jw-message-search input) { min-height:38px; padding-block:7px }
+  #app-shell #bid-requests-wrap .admin-control-card { padding:8px 12px }
+  #app-shell #bid-requests-wrap .admin-control-grid { margin-bottom:12px!important }
+  #app-shell #page-writer-bids .writer-request-grid { grid-template-columns:minmax(0,1fr); gap:12px }
+  #app-shell #page-writer-bids .writer-request-card {
+    padding:15px 18px; display:grid; grid-template-columns:minmax(0,1fr) auto;
+    align-items:center; gap:6px 16px; border-radius:16px;
+  }
+  #app-shell .writer-request-card :is(.writer-card-top,h2,.writer-card-owner,.writer-order-facts) { grid-column:1/-1; margin:0 }
+  #app-shell .writer-request-card h2 { font-size:17px; line-height:1.3 }
+  #app-shell .writer-request-card .writer-order-facts { grid-template-columns:repeat(4,minmax(0,1fr)); padding:10px 14px; gap:12px; margin:4px 0 }
+  #app-shell .writer-request-card .writer-order-facts dt { margin-bottom:2px; font-size:11px }
+  #app-shell .writer-request-card .writer-request-next { grid-column:1; margin:0; line-height:1.4 }
+  #app-shell .writer-request-card .writer-request-message summary { padding:9px 12px }
+  #app-shell .writer-request-card .writer-request-actions { grid-column:2; grid-row:5/7; align-self:center; margin:0 }
+  #app-shell #page-writer-available .writer-market-card { padding:16px }
+  #app-shell #page-writer-available .writer-order-facts { padding:10px 0; gap:10px; margin-bottom:12px }
+}
+@media(min-width:1280px) and (max-width:1499px) {
+  #app-shell #page-writer-dashboard .dashboard-metrics { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+
+/* Only lists and histories scroll. The composer and controls keep their own space. */
+@media(min-width:821px) {
+  #app-shell :is(#page-messages,#page-admin-student-messages) .message-shell {
+    height:clamp(350px,calc(100dvh - 165px),900px); min-height:0; grid-template-rows:minmax(0,1fr);
+  }
+  #app-shell :is(#page-messages,#page-admin-student-messages) :is(.message-sidebar,.message-panel,.jw-message-context-rail) {
+    min-height:0; height:100%; padding:11px; border-radius:16px;
+  }
+  #app-shell :is(#page-messages,#page-admin-student-messages) .message-sidebar { display:flex; flex-direction:column }
+  #app-shell :is(#page-messages,#page-admin-student-messages) .message-conversation-list { min-height:0; max-height:none; flex:1 1 0; overflow-y:auto; margin:0; gap:5px }
+  #app-shell :is(#page-messages,#page-admin-student-messages) .message-conversation-card:not([hidden]) { flex:none; margin:0; padding:9px; row-gap:2px }
+  #app-shell .message-sidebar :is(.jw-message-sidebar-head,.jw-message-search,.jw-message-filters) { margin-bottom:7px }
+  #app-shell .message-panel .jw-message-panel-head { margin:0; padding:0 0 7px; flex-wrap:nowrap; gap:6px; max-height:29%; overflow-y:auto }
+  #app-shell .message-panel .jw-message-person-copy { min-width:0 }
+  #app-shell .message-panel :is(#msg-thread-title,#admin-student-msg-title) { font-size:14px!important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  #app-shell .message-panel .jw-message-safety { margin:5px 0 0 }
+  #app-shell .message-panel .jw-message-secure-pill { display:none }
+  #app-shell .message-panel .message-thread .message-bubble { margin-bottom:0; padding:9px 12px }
+  #app-shell .message-panel .message-thread .message-bubble .message-text { font-size:14px; line-height:1.45 }
+}
+#app-shell :is(#page-messages,#page-admin-student-messages) .message-panel .message-thread,
+#app-shell #page-message-room .message-room-body .message-room-thread {
+  flex:1 1 0; min-height:0; height:auto; max-height:none; margin:6px 0;
+  overflow-y:auto; overscroll-behavior:contain; padding:11px; gap:10px;
+}
+#app-shell :is(#page-messages,#page-admin-student-messages,#page-message-room) :is(.message-composer,.message-room-composer) {
+  position:static; flex:none; margin:0; gap:6px; padding:6px; min-width:0;
+}
+#app-shell :is(#page-messages,#page-admin-student-messages,#page-message-room) :is(.message-composer,.message-room-composer) textarea {
+  min-height:44px; height:44px; padding:10px; font-size:16px; line-height:1.45; overflow-y:auto;
+}
+#app-shell :is(#page-messages,#page-admin-student-messages) .message-composer select { padding-block:5px; min-height:34px; height:36px }
+#app-shell #page-message-room .message-room-shell {
+  display:flex; flex-direction:column; height:calc(100dvh - 105px); min-height:0;
+}
+#app-shell #page-message-room .message-room-body { display:flex; flex-direction:column; flex:1; min-height:0; gap:2px }
+#app-shell #page-message-room .message-room-head { flex:none }
+#app-shell #page-message-room .message-room-sub { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#app-shell #page-message-room .jw-mobile-task-context { max-height:40%; overflow:auto; flex:none }
+@media(max-width:820px) {
+  #app-shell .main :is(#page-message-room,#page-admin-student-messages.jw-admin-mobile-chat-open) { padding:6px 8px }
+  #app-shell #page-message-room .message-room-shell,
+  #app-shell #page-admin-student-messages.jw-admin-mobile-chat-open .message-panel {
+    height:calc(100dvh - 85px - var(--mobile-nav-height,0px) - env(safe-area-inset-bottom)); min-height:0;
+  }
+  #app-shell #page-admin-student-messages.jw-admin-mobile-chat-open .jw-message-page-head { display:none }
+  #app-shell #page-message-room .message-room-head { position:static; padding:8px; gap:6px }
+  #app-shell #page-message-room .message-room-body { padding:7px }
+  #app-shell #page-message-room .jw-message-safety { margin:5px 0 0 }
+  #app-shell #page-admin-student-messages .jw-message-panel-head { max-height:23%; overflow:auto; padding:4px; margin:0 }
+  #app-shell .jw-dashboard .hero-banner { padding:16px; margin-bottom:12px }
+  #app-shell .jw-dashboard .hero-text h1 { font-size:29px }
+  #app-shell .jw-dashboard .premium-hero-actions { margin-top:12px }
+  #app-shell .jw-dashboard .dashboard-metrics { gap:9px }
+  #app-shell .jw-dashboard .stat-card { min-height:0; padding:12px }
+  #app-shell .jw-dashboard .stat-icon { width:28px; height:28px; margin-bottom:6px }
+  #app-shell #page-writer-bids .writer-request-card { padding:14px }
+  #app-shell .writer-request-card h2 { font-size:17px; margin:8px 0 }
+  #app-shell .writer-request-card .writer-order-facts { margin:0 0 10px; padding:10px; gap:8px }
+  #app-shell .writer-request-card .writer-request-next { margin:10px 0 }
+}
+
+/* Focused mobile chat occupies the visible area above the on-screen keyboard. */
+#app-shell #page-message-room.active .message-room-shell.chat-typing,
+#app-shell :is(#page-admin-student-messages,#page-messages).active .message-panel.chat-typing,
+dialog.jw-bid-chat[open].chat-typing {
+  position:fixed; inset:var(--visible-top) 0 auto; margin:0 auto; width:100%; z-index:1000;
+  height:var(--visible-height); min-height:0; max-height:var(--visible-height); border-radius:0;
+  padding-bottom:env(safe-area-inset-bottom); overflow:auto;
+}
+#app-shell .page.active .chat-typing :is(.jw-message-safety,.jw-mobile-task-context,.message-room-summary,.jw-message-panel-head,.message-room-kicker),
+#app-shell:has(.page.active .chat-typing) #mobile-app-nav { display:none!important }
+#app-shell .page.active:has(.chat-typing) { animation:none; transform:none }
+#app-shell #page-message-room .chat-typing .message-room-head { padding:5px 9px }
+#app-shell #page-message-room .chat-typing .message-room-title { font-size:15px }
+dialog.jw-bid-chat.chat-typing textarea { height:54px; margin:4px 0 }
+dialog.jw-bid-chat.chat-typing :is(header,form) { padding:6px 10px }
+dialog.jw-bid-chat.chat-typing .bid-chat-history { min-height:0 }
+@media(min-width:821px) and (max-height:640px) {
+  #app-shell :is(#page-messages,#page-admin-student-messages) .jw-message-page-head { display:none }
+  #app-shell :is(#page-messages,#page-admin-student-messages) .message-shell { height:max(310px,calc(100dvh - 86px)) }
+  #app-shell .message-panel .jw-message-safety { display:none }
+}
+@media(max-height:500px) and (max-width:820px) {
+  #app-shell #page-message-room .message-room-shell:not(.chat-typing) { min-height:245px }
+  #app-shell #page-message-room :is(.jw-message-safety,.jw-mobile-task-context:not([open])) { display:none }
+}
