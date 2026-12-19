@@ -22,26 +22,24 @@ function setup(file,{mobile=false,enabled=true,allowed=true,fail=false}={}){
     calls.push(args);return {data:{signedUrl:'https://example.test/brief'}};
   }})};
   const fetch=async()=>new Response(fail?'not available':'%PDF-1.7',{status:fail?403:200});
-  const open=new Function('window','navigator','_sb','fetch','file','allowed','notify',`
+  const open=new Function('window','navigator','_sb','fetch','file','allowed','notify','URL','setTimeout',`
     const getTaskById=()=>({instruction_files:[file]}),parseInstructionFiles=v=>v,jwCanAccessInstructionMaterials=()=>allowed;
     const SUBMISSIONS_BUCKET='test';
     ${functions}
     return jwOpenInstructionMaterial;
-  `)(window,{userAgent:mobile?'Android':'Chrome',pdfViewerEnabled:enabled},{storage},fetch,file,allowed,()=>{});
+  `)(window,{userAgent:mobile?'Android':'Chrome',pdfViewerEnabled:enabled},{storage},fetch,file,allowed,()=>{},tab.URL,()=>{});
   return {run:()=>open('task',0),items,title,calls};
 }
 const stored={name:'Brief.PDF',storage_path:'path'};
-test('desktop preview reserves a tab, signs without a download option and offers the PDF inline',async()=>{
+test('desktop navigates the reserved tab to the signed PDF without a blocked frame',async()=>{
   const f=setup(stored);await f.run();
-  assert.deepEqual(f.calls,['open',['path',3600]]);
-  assert.equal(f.items[0].download,'Brief.PDF');
-  assert.equal(f.items[1].src,'blob:preview');
-  assert.equal(f.items[1].tag,'iframe');
+  assert.deepEqual(f.calls,['open',['path',3600],'https://example.test/brief']);
+  assert.deepEqual(f.items,[]);
 });
 test('embedded PDF opens as a PDF blob, never a top-level data navigation',async()=>{
   const f=setup({name:'brief.pdf',data_url:'data:application/octet-stream;base64,JVBERi0xLjc='});
   await f.run();
-  assert.equal(f.items[1].src,'blob:preview');
+  assert.deepEqual(f.calls,['open','blob:preview']);
 });
 test('mobile keeps native signed PDF navigation',async()=>{
   const f=setup(stored,{mobile:true});await f.run();
@@ -51,7 +49,7 @@ test('disabled viewer, failed retrieval and denied access have explicit outcomes
   const disabled=setup(stored,{enabled:false});await disabled.run();
   assert.equal(disabled.items[0].download,'Brief.PDF');
   assert.match(disabled.items[1].textContent,/disabled/);
-  const failed=setup(stored,{fail:true});await failed.run();
+  const failed=setup(stored,{enabled:false,fail:true});await failed.run();
   assert.match(failed.title.textContent,/Preview unavailable/);
   const denied=setup(stored,{allowed:false});await denied.run();
   assert.deepEqual(denied.calls,[]);

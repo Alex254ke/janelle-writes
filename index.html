@@ -31423,11 +31423,11 @@ function jwIsPdfAttachment(file) {
     /^application\/pdf(?:;|$)/i.test(file?.type || '') || /^data:application\/pdf[;,]/i.test(file?.data_url || '');
 }
 
-async function jwPdfSource(file, mobile) {
+async function jwPdfSource(file, nativePreview) {
   const url = await jwResolveSubmittedFileUrl(file, 3600, { download:false });
   const embedded = /^data:/i.test(url);
   if (!embedded && !/^(https?:|blob:)/i.test(url)) throw new Error('Invalid PDF link.');
-  if (mobile && !embedded) return { url };
+  if (nativePreview && !embedded) return { url };
   let blob;
   if (embedded) {
     blob = jwDataUrlToBlob(url);
@@ -31446,15 +31446,17 @@ async function jwPreviewPdf(file) {
   tab.opener = null;
   const doc = tab.document;
   doc.open();
-  doc.write('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>PDF preview</title><style>body{margin:0;background:#132831;color:white;font:15px system-ui;display:flex;flex-direction:column;height:100vh}header{display:flex;align-items:center;gap:14px;padding:14px;flex-wrap:wrap}strong{flex:1;min-width:120px;overflow-wrap:anywhere}a{color:#77e9dc}iframe{border:0;width:100%;flex:1}p{padding:16px}</style><header><strong>Preparing PDF…</strong></header>');
+  doc.write('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>PDF preview</title><style>body{margin:0;background:#132831;color:white;font:15px system-ui;display:flex;flex-direction:column;height:100vh}header{display:flex;align-items:center;gap:14px;padding:14px;flex-wrap:wrap}strong{flex:1;min-width:120px;overflow-wrap:anywhere}a{color:#77e9dc}p{padding:16px}</style><header><strong>Preparing PDF…</strong></header>');
   doc.close();
   const title = doc.querySelector('strong');
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   try {
-    const source = await jwPromiseTimeout(jwPdfSource(file,mobile),30000,'PDF preview');
+    // Use a top-level document: the site's frame policy blocks embedded PDF viewers.
+    const nativePreview = mobile || navigator.pdfViewerEnabled !== false;
+    const source = await jwPromiseTimeout(jwPdfSource(file,nativePreview),30000,'PDF preview');
     if (tab.closed) return;
-    if (mobile) {
+    if (nativePreview) {
       const url = source.url || URL.createObjectURL(source.blob);
       if (source.blob) setTimeout(()=>URL.revokeObjectURL(url),300000);
       tab.location.replace(url);
@@ -31468,16 +31470,9 @@ async function jwPreviewPdf(file) {
     download.download = doc.title;
     download.textContent = 'Download PDF';
     title.after(download);
-    if (navigator.pdfViewerEnabled === false) {
-      const hint = doc.createElement('p');
-      hint.textContent = 'PDF viewing is disabled in this browser. Download the PDF to open it.';
-      doc.body.append(hint);
-      return;
-    }
-    const frame = doc.createElement('iframe');
-    frame.title = doc.title;
-    frame.src = url;
-    doc.body.append(frame);
+    const hint = doc.createElement('p');
+    hint.textContent = 'PDF viewing is disabled in this browser. Download the PDF to open it.';
+    doc.body.append(hint);
   } catch (error) {
     if (!tab.closed) title.textContent = 'Preview unavailable. Use Download on the order page or try again.';
   }
