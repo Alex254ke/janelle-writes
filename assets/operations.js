@@ -173,7 +173,19 @@ async function jwOperations(page){
           ${writer||admin?'<b>Writer payout due: '+opsMoney(total(p.rows.filter(t=>t.due),'net'))+'</b>':''}
           <div class="ops-bar"><button>Close</button><button class="on">Print / PDF</button></div>`;
         document.body.append(d);d.onclose=()=>d.remove();
-        d.querySelector('button').onclick=()=>d.close();d.querySelector('.on').onclick=()=>window.print();d.showModal();
+        d.querySelector('button').onclick=()=>d.close();
+        d.querySelector('.on').onclick=()=>jwPrintStatement({
+          reference:'INV-'+p.id, party:p.label,
+          columns:writer||admin?['Order / Subject','Charge / Payment','Net / Fee / Payout']:['Order / Subject','Charge / Payment'],
+          rows:p.rows.map(t=>[
+            [t.id,t.created_at.slice(0,10)+' · '+t.subject],
+            [opsMoney(t.charge,t.currency),t.payment],
+            ...(writer||admin?[[opsMoney(t.net),'Fee '+opsMoney(Number(t.total)-t.net)+' · '+(t.settled||(t.legacy?'Verify history':t.due?'Due':'On hold'))]]:[])
+          ]),
+          totals:[['Order total',opsCharges(p.rows)],['Unconfirmed',opsCharges(due)],
+            ...(writer||admin?[['Writer payout due',opsMoney(total(p.rows.filter(t=>t.due),'net'))]]:[])]
+        });
+        d.showModal();
       }
       draw=()=>{
         const rows=orders.filter(t=>match([t.id,t.label,t.subject,admin?t.posted_by+' '+t.taken_by:''].join(' ')));

@@ -14770,8 +14770,8 @@ body.dark-mode .jw-live-indicator {
 </aside>
 
 <link rel="stylesheet" href="/assets/operations.css">
-<script src="/assets/operations.js?v=2"></script>
-<link rel="stylesheet" href="/assets/inbox-alerts.css">
+<script src="/assets/operations.js?v=3"></script>
+<link rel="stylesheet" href="/assets/inbox-alerts.css?v=chat3">
 <script src="/assets/inbox-alerts.js"></script>
 <link rel="stylesheet" href="/assets/bid-chat.css">
 <script src="/assets/bid-chat.js"></script>
@@ -14787,6 +14787,20 @@ function jwMergeTaskDetailRecord(previous, incoming) {
   const hasFiles = value => Array.isArray(value) ? value.length > 0 :
     typeof value === 'string' && !['', '[]', 'null'].includes(value.trim());
   const incomingIsSummary = next._jwSummaryOnly !== false;
+  // A summary for a new submission cannot certify an earlier set of files.
+  if (incomingIsSummary && prior.submitted_at && next.submitted_at &&
+      Date.parse(next.submitted_at) < Date.parse(prior.submitted_at)) return {...prior};
+  const changedSubmission = (next.submitted_at && next.submitted_at !== prior.submitted_at) ||
+    (next.status === 'submitted' && prior.status && prior.status !== 'submitted' && !next.submitted_at);
+  const needsFiles = next.status === 'submitted' && !hasFiles(prior.submitted_files)
+    && !next.submitted_link && !next.submitted_text;
+  if (incomingIsSummary && (changedSubmission || needsFiles || prior._jwSummaryOnly === true)) {
+    if (!hasFiles(next.instruction_files)) merged.instruction_files = prior.instruction_files || [];
+    if (changedSubmission) merged.submitted_files = [];
+    else if (!hasFiles(next.submitted_files)) merged.submitted_files = prior.submitted_files || [];
+    merged._jwSummaryOnly = true;
+    return merged;
+  }
   const priorIsFull = prior._jwSummaryOnly === false || fileKeys.some(key => hasFiles(prior[key]));
 
   // Background lists omit both file columns. Keep the actual payload for
@@ -16706,7 +16720,8 @@ function getRefreshRoute() {
   if (!rawHash) return { page: getHomePage(), taskId: '' };
 
   if (rawHash.startsWith('task=')) {
-    const taskId = decodeURIComponent(rawHash.slice(5)).trim();
+    let taskId = '';
+    try { taskId = decodeURIComponent(rawHash.slice(5)).trim(); } catch { return { page:getHomePage(), taskId:'' }; }
     if (taskId && canRestoreAppPage('task-details')) {
       return { page: 'task-details', taskId };
     }
@@ -16759,6 +16774,17 @@ function handleBackButtonAction(event) {
   if (!currentUser || !_appHistoryReady) return;
 
   const home = getHomePage();
+  // Opening a different notification in an existing tab also fires popstate.
+  if (location.hash.startsWith('#task=') && !event?.state?.jwApp) {
+    const route = getRefreshRoute();
+    if (route.taskId) {
+      window._activeTaskDetailId = route.taskId;
+      window.__jwStableTaskReturn = null;
+      navigate('task-details', { skipHistory:true });
+      jwLoadLinkedOrder(route.taskId);
+      return;
+    }
+  }
 
   // Task details are a child route of the page that opened them. Restore that
   // exact page instead of treating the task page like a top-level app section.
@@ -17063,6 +17089,7 @@ function updateBadges() {
   setCountBadge('fines-badge', c.fines || 0, '{count} fines');
   setUnreadBadge('msg-unread-badge', c.unread);
   setUnreadBadge('topbar-msg-unread-badge', c.unread);
+  setUnreadBadge('mobile-msg-unread-badge', c.unread);
 }
 
 
@@ -17079,261 +17106,63 @@ function badgeAuditSnapshot() {
 //  This prints only the invoice card, not the full dashboard.
 // ══════════════════════════════════════════════════════
 function printInvoiceOnly() {
-  const invoice = document.getElementById('invoice-print-area');
-  if (!invoice) {
-    notify('⚠️ Invoice area was not found.');
-    return;
-  }
-
-  const invoiceClone = invoice.cloneNode(true);
-
-  // Remove anything interactive inside the invoice if added later.
-  invoiceClone.querySelectorAll('button, .btn, .no-print, .app-support-footer, .floating-support-widget').forEach(el => el.remove());
-
-  const printFrame = document.createElement('iframe');
-  printFrame.setAttribute('title', 'Janelle Writes Invoice Print');
-  printFrame.style.position = 'fixed';
-  printFrame.style.right = '0';
-  printFrame.style.bottom = '0';
-  printFrame.style.width = '0';
-  printFrame.style.height = '0';
-  printFrame.style.border = '0';
-  printFrame.style.visibility = 'hidden';
-
-  document.body.appendChild(printFrame);
-
-  const doc = printFrame.contentWindow.document;
-  const today = new Date().toLocaleDateString();
-
-  doc.open();
-  doc.write(`
-<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Janelle Writes Invoice</title>
-  <style>
-    @page {
-      size: A4;
-      margin: 14mm;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
-
-    body {
-      margin: 0;
-      padding: 0;
-      background: #ffffff;
-      color: #0f1923;
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 12px;
-      line-height: 1.45;
-    }
-
-    .print-shell {
-      width: 100%;
-      max-width: 760px;
-      margin: 0 auto;
-      background: #ffffff;
-    }
-
-    .card {
-      border: 1px solid #cde0dd;
-      border-radius: 14px;
-      padding: 26px;
-      background: #ffffff;
-      box-shadow: none;
-    }
-
-    .invoice-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 16px;
-      padding-bottom: 20px;
-      margin-bottom: 24px;
-      border-bottom: 2px solid #cde0dd;
-    }
-
-    .invoice-brand {
-      font-family: Georgia, 'Times New Roman', serif;
-      font-size: 30px;
-      font-weight: 700;
-      color: #0f1923;
-    }
-
-    .invoice-brand span {
-      color: #2a9d8f;
-      font-style: italic;
-    }
-
-    .invoice-sub {
-      font-size: 11px;
-      color: #4a6670;
-      margin-top: 4px;
-    }
-
-    h3 {
-      margin: 0 0 4px;
-      color: #2a9d8f;
-      font-size: 18px;
-      text-align: right;
-    }
-
-    p {
-      margin: 0;
-    }
-
-    .table-scroll {
-      overflow: visible !important;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 0 !important;
-      table-layout: fixed;
-    }
-
-    th {
-      text-align: left;
-      font-size: 10px;
-      letter-spacing: 1.3px;
-      text-transform: uppercase;
-      color: #1a7068;
-      padding: 11px 8px;
-      border-bottom: 1px solid #cde0dd;
-    }
-
-    td {
-      padding: 12px 8px;
-      border-bottom: 1px solid #edf4f2;
-      color: #0f1923;
-      font-size: 11px;
-      vertical-align: top;
-      word-break: break-word;
-    }
-
-    th:nth-child(1), td:nth-child(1) { width: 19%; }
-    th:nth-child(2), td:nth-child(2) { width: 22%; }
-    th:nth-child(3), td:nth-child(3) { width: 12%; }
-    th:nth-child(4), td:nth-child(4) { width: 9%; }
-    th:nth-child(5), td:nth-child(5) { width: 13%; }
-    th:nth-child(6), td:nth-child(6) { width: 14%; text-align: right; }
-    th:nth-child(7), td:nth-child(7) { width: 11%; }
-
-    .status-badge,
-    .style-badge,
-    .rating-chip {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 999px;
-      padding: 4px 8px;
-      background: #edf4f2;
-      color: #1a7068;
-      font-size: 10px;
-      font-weight: 700;
-      box-shadow: none;
-      white-space: nowrap;
-    }
-
-    .invoice-totals {
-      margin-top: 24px;
-    }
-
-    .invoice-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      padding: 12px 0;
-      border-bottom: 1px solid #cde0dd;
-    }
-
-    .invoice-row.total {
-      background: #e0f5f3;
-      border: none;
-      border-radius: 9px;
-      padding: 14px 16px;
-      margin-top: 12px;
-    }
-
-    .invoice-row .label {
-      font-size: 12px;
-      color: #4a6670;
-    }
-
-    .invoice-row.total .label {
-      color: #0f1923;
-      font-weight: 700;
-    }
-
-    .invoice-row .amount {
-      font-family: Georgia, 'Times New Roman', serif;
-      font-size: 19px;
-      font-weight: 700;
-      color: #1a7068;
-      white-space: nowrap;
-    }
-
-    .print-footer {
-      margin-top: 20px;
-      text-align: center;
-      color: #6b8a8e;
-      font-size: 10px;
-      border-top: 1px solid #edf4f2;
-      padding-top: 10px;
-    }
-  </style>
-</head>
-<body>
-  <div class="print-shell">
-    ${invoiceClone.outerHTML}
-    <div class="print-footer">Generated ${today} · Janelle Writes — Professional Writing Platform</div>
-  </div>
-</body>
-</html>
-  `);
-  doc.close();
-
-  const cleanup = () => {
-    setTimeout(() => {
-      if (printFrame && printFrame.parentNode) printFrame.parentNode.removeChild(printFrame);
-    }, 800);
-  };
-
-  printFrame.onload = () => {
-    try {
-      printFrame.contentWindow.focus();
-      printFrame.contentWindow.print();
-    } finally {
-      cleanup();
-    }
-  };
-
-  // Some browsers do not fire iframe onload reliably after doc.write.
-  setTimeout(() => {
-    try {
-      if (printFrame.parentNode) {
-        printFrame.contentWindow.focus();
-        printFrame.contentWindow.print();
-        cleanup();
-      }
-    } catch (err) {
-      cleanup();
-      notify('⚠️ Could not open invoice print window. Please allow printing/popups and try again.');
-    }
-  }, 350);
+  const rows = [...document.querySelectorAll('#emp-invoice-table tr')].filter(tr=>tr.cells.length === 9);
+  if (!rows.length) return notify('No orders to print.');
+  jwPrintStatement({
+    reference:'Account invoice', party:currentUser.name || currentUser.email,
+    columns:['Order / Subject','Pages / Style','Rate','Gross','Platform fee','Writer net','Payment'],
+    rows:rows.map(tr=>{
+      const cells = Array.from(tr.cells,cell=>cell.textContent.trim());
+      return [[cells[0],cells[1]],[cells[3],cells[2]],[cells[4]],[cells[5]],[cells[6]],[cells[7]],[cells[8]]];
+    }),
+    totals:Array.from(document.querySelectorAll('#invoice-print-area .invoice-row'),row=>
+      [row.querySelector('.label').textContent.trim(),row.querySelector('.amount').textContent.trim()])
+  });
 }
 
-// ══════════════════════════════════════════════════════
-//  NAVIGATION
-// ══════════════════════════════════════════════════════
+// Both invoice views print a new document containing only statement data.
+function jwStatementHtml({reference,party,columns,rows,totals}) {
+  const wide = columns.length > 3;
+  const clean = value=>esc(String(value ?? ''));
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <title>Janelle Writes - ${clean(reference)}</title><style>
+    @page{size:A4 ${wide?'landscape':'portrait'};margin:15mm 13mm}
+    *{box-sizing:border-box} body{margin:0;font:10pt/1.4 Arial,sans-serif;color:#15343c}
+    header{display:flex;justify-content:space-between;align-items:center;gap:8mm;border-bottom:2pt solid #13766b;padding-bottom:5mm;margin-bottom:6mm;break-after:avoid}
+    header div{min-width:0;overflow-wrap:anywhere} header div:last-child{text-align:right}
+    h1{font:700 21pt Georgia;margin:0 0 4pt} i,th{color:#11685f}
+    small{display:block;font-size:9pt;color:#455e67;font-weight:400;margin-top:2pt}
+    table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:${wide?'9':'10'}pt}
+    th,td{text-align:right;vertical-align:top;padding:3mm 1.6mm;border-bottom:1px solid #c8dcd9;overflow-wrap:anywhere}
+    th:first-child,td:first-child{text-align:left;width:${wide?'29':'44'}%}
+    th{font-size:9pt;border-bottom:1.2pt solid #13766b}td{font-weight:bold}
+    tr,section{break-inside:avoid}thead{display:table-header-group}
+    section{margin:6mm 0 0 auto;max-width:125mm}
+    p{display:flex;justify-content:space-between;gap:8mm;margin:0;padding:3mm 1mm;border-bottom:1px solid #c8dcd9}
+    p b{text-align:right}p:last-child{font-weight:bold;font-size:11pt;color:#11685f;border-bottom:2pt solid}
+    </style></head><body>
+    <header><div><h1>Janelle <i>Writes!</i></h1><small>janellewrites979@gmail.com · +254 723 156 622</small></div>
+    <div><strong>${clean(reference)}</strong><br>${clean(party)}<small>${new Date().toLocaleDateString('en-GB')} · ${rows.length} order${rows.length===1?'':'s'}</small></div></header>
+    <table><thead><tr>${columns.map(label=>'<th>'+clean(label)+'</th>').join('')}</tr></thead>
+    <tbody>${rows.map(row=>'<tr>'+row.map(([value,detail])=>'<td>'+clean(value)+(detail?'<small>'+clean(detail)+'</small>':'')+'</td>').join('')+'</tr>').join('')}</tbody></table>
+    <section>${totals.map(([label,value])=>'<p><span>'+clean(label)+'</span><b>'+clean(value)+'</b></p>').join('')}</section>
+    </body></html>`;
+}
+
+function jwPrintStatement(statement) {
+  const frame = document.createElement('iframe');
+  frame.title = 'Invoice print preview';
+  frame.style.cssText = 'position:fixed;left:-200vw;top:0;width:1100px;height:850px;border:0';
+  frame.onload = () => {
+    frame.onload = null;
+    const win = frame.contentWindow;
+    win.addEventListener('afterprint',()=>setTimeout(()=>frame.remove(),500),{once:true});
+    try { win.focus(); win.print(); }
+    catch { frame.remove(); notify('Unable to print this invoice. Please allow printing and try again.'); }
+  };
+  frame.srcdoc = jwStatementHtml(statement);
+  document.body.appendChild(frame);
+}
 const pageTitles = {
   'guide': 'Platform Guide',
   'faq': 'FAQ',
@@ -17406,6 +17235,7 @@ function jwPositionPage(name,saved) {
 }
 
 function navigate(page, options = {}) {
+  if (page !== 'task-details' && typeof jwLinkedOrder !== 'undefined') jwLinkedOrder = null;
   if (_currentPage !== page || !options.skipHistory) jwPositionPage(page);
   _currentPage = page;
   if (page !== getHomePage()) resetBackLogoutWarning();
@@ -19797,7 +19627,7 @@ function showSelectedSubmitTask() {
 
 function handleFiles(files) {
   const before = _uploadedFiles.length;
-  filterAllowedUploadFiles(files).forEach(f => { if (!_uploadedFiles.find(u => u.name === f.name && u.size === f.size)) _uploadedFiles.push(f); });
+  filterAllowedUploadFiles(files).forEach(f => { if (!_uploadedFiles.includes(f)) _uploadedFiles.push(f); });
   renderFileList();
   if (_uploadedFiles.length > before) playSound('upload');
 }
@@ -19807,14 +19637,14 @@ function renderFileList() {
   list.innerHTML = _uploadedFiles.map((f,i) => `
     <div class="file-item">
       <span class="file-icon">${fileIcon(f.name)}</span>
-      <span class="file-name">${f.name}</span>
+      <span class="file-name">${esc(f.name)}</span>
       <span class="file-size">${formatSize(f.size)}</span>
       <span class="file-remove" onclick="removeFile(${i})">✕</span>
     </div>
   `).join('');
 }
 
-function removeFile(i) { _uploadedFiles.splice(i,1); renderFileList(); }
+function removeFile(i) { if (!jwSubmittingWork) { _uploadedFiles.splice(i,1); renderFileList(); } }
 
 function fileIcon(name) {
   const ext = (name.split('.').pop()||'').toLowerCase();
@@ -19880,27 +19710,44 @@ async function uploadSubmittedFileToStorage(file, taskId) {
   };
 }
 
+const jwUploadedSubmissionFiles = new WeakMap();
 async function storedSubmittedFiles(taskId) {
-  if (!_uploadedFiles.length) return [];
-  const maxEach = 25 * 1024 * 1024;
-  const unsafe = _uploadedFiles.find(f => uploadFileSafetyError(f));
-  if (unsafe) throw new Error(uploadFileSafetyError(unsafe));
-  const tooLarge = _uploadedFiles.find(f => f.size > maxEach);
-  if (tooLarge) throw new Error(`${tooLarge.name} is too large. Please upload files under 25MB each, or submit a link.`);
-
-  const saved = [];
-  for (const file of _uploadedFiles) {
-    try {
-      saved.push(await uploadSubmittedFileToStorage(file, taskId));
-    } catch (storageErr) {
-      console.warn('Supabase Storage upload failed; falling back to JSON file data.', storageErr);
-      const fallbackLimit = 8 * 1024 * 1024;
-      if (file.size > fallbackLimit) {
-        throw new Error(`Could not upload ${file.name} to Supabase Storage, and it is too large for fallback storage. Create the jw-submissions storage bucket and policies, then try again.`);
+  const files = [..._uploadedFiles];
+  const owner = jwTaskLoadUserKey();
+  for (const file of files) {
+    const unsafe = uploadFileSafetyError(file);
+    if (unsafe) throw new Error(unsafe);
+    if (file.size > 25 * 1024 * 1024) throw new Error(file.name + ' exceeds 25MB.');
+  }
+  const saved = new Array(files.length);
+  let next = 0, failed = null;
+  async function worker() {
+    while (!failed && next < files.length) {
+      const index = next++;
+      const file = files[index];
+      const prior = jwUploadedSubmissionFiles.get(file);
+      if (prior?.taskId === taskId && prior.owner === owner) {
+        saved[index] = prior.entry;
+        continue;
       }
-      saved.push(await readFileAsDataURL(file));
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          if (owner !== jwTaskLoadUserKey()) throw new Error('Account changed');
+          const entry = await uploadSubmittedFileToStorage(file, taskId);
+          jwUploadedSubmissionFiles.set(file, {taskId, owner, entry});
+          saved[index] = entry;
+          break;
+        } catch (error) {
+          if (attempt) failed = new Error('Could not upload ' + file.name + '. Retry to finish this submission.');
+          else await new Promise(resolve=>setTimeout(resolve,500));
+        }
+      }
     }
   }
+  await Promise.all(Array.from({length:Math.min(files.length,3)}, worker));
+  if (failed) throw failed;
+  if (owner !== jwTaskLoadUserKey() || files.length !== _uploadedFiles.length ||
+      files.some((file,i)=>_uploadedFiles[i] !== file)) throw new Error('Selection changed. Review the files and submit again.');
   return saved;
 }
 
@@ -21276,6 +21123,7 @@ function renderMobileAppNav() {
     </button>
     <button type="button" data-mobile-page="messages" onclick="${messagesAction}" aria-label="Messages">
       <i class="bi bi-chat-dots" aria-hidden="true"></i><span>Messages</span>
+      <span class="message-unread-badge" id="mobile-msg-unread-badge"></span>
     </button>
     <button type="button" class="mobile-notification-action" onclick="jwToggleNotifications()" aria-label="Notifications">
       <i class="bi bi-bell" aria-hidden="true"></i><span>Alerts</span>
@@ -21285,6 +21133,7 @@ function renderMobileAppNav() {
       <i class="bi bi-grid" aria-hidden="true"></i><span>More</span>
     </button>`;
 
+  setUnreadBadge('mobile-msg-unread-badge', totalUnreadMessages());
   nav.querySelectorAll('[data-mobile-page]').forEach(button => {
     button.classList.toggle('active', button.dataset.mobilePage === _currentPage);
   });
@@ -28859,21 +28708,14 @@ function jwOpenDedicatedTaskPageOnly(taskId, options = {}) {
     setTimeout(jwFixRenderedTaskBackButtons, 80);
   }, options.fast ? 90 : 360);
 
-  // Summary rows intentionally omit large file payloads. Load the selected
-  // task in full only after its detail page has been requested.
-  setTimeout(() => {
-    if (typeof jwFetchFreshTaskRow !== 'function') return;
-    jwFetchFreshTaskRow(id).then(fresh => {
-      if (!fresh) return;
-      fresh._jwSummaryOnly = false;
+  // Share the scoped detail request with the active page instead of issuing
+  // a second, unguarded fetch that could overwrite a newer submission.
+  jwEnsureFullTaskLoaded(id).then(fresh => {
+    if (fresh && jwActiveTaskDetailId() === id && jwTaskDetailIsOpen()) {
       jwRememberModuleTaskDetail(fresh);
-      if (typeof upsertLocalTask === 'function') upsertLocalTask(fresh);
-      if (String(_activeTaskDetailId || '') === id) {
-        renderTaskDetailsPage();
-        try { jwEnsureSubmittedMaterialsInTaskPage?.(id); } catch {}
-      }
-    }).catch(err => console.warn('Full task details could not be loaded:', err));
-  }, 0);
+      renderTaskDetailsPage();
+    }
+  }).catch(err => console.warn('Full task details could not be loaded:', err));
 
   return false;
 }
@@ -29939,7 +29781,7 @@ function jwRenderNotifications() {
     } else {
       listEl.innerHTML = list.map(n => {
         const target = jwNotificationTarget(n);
-        return `<div class="jw-notification-item ${n.unread ? 'unread' : ''}" ${target ? `onclick="jwOpenNotification('${escJS(n.id)}')"` : `onclick="jwMarkOneNotificationRead('${escJS(n.id)}')"`}>
+        return `<div class="jw-notification-item ${n.unread ? 'unread' : ''} ${n.type === 'message' ? 'chat-alert' : ''}" ${target ? `onclick="jwOpenNotification('${escJS(n.id)}')"` : `onclick="jwMarkOneNotificationRead('${escJS(n.id)}')"`}>
           <div class="jw-notification-dot">${esc(jwNotificationIcon(n.type))}</div>
           <div class="jw-notification-body">
             <div class="jw-notification-item-title">${esc(n.title)}</div>
@@ -30925,11 +30767,11 @@ function jwSubmittedFilesForTask(t) {
   let files = [];
   groups.forEach(g => { files = files.concat(jwSafeJsonArray(g)); });
 
-  // Deduplicate files by name/path/url/data_url.
+  // Separate uploads can share a filename, including different revisions.
   const seen = new Set();
   return files.filter(f => {
     if (!f) return false;
-    const key = String(f.id || f.name || f.filename || f.storage_path || f.path || f.url || f.data_url || JSON.stringify(f)).slice(0, 400);
+    const key = f.storage_path || f.path || f.id || f.url || f.data_url || f;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -31279,6 +31121,9 @@ async function jwOpenSubmittedMaterial(taskId, index) {
 
 function jwSubmissionViewerHtml(t) {
   if (!t || !canCurrentUserSeeTask(t)) return '';
+  if (t._jwSummaryOnly && jwLooksSubmittedOrCompleted(t) && !jwSubmittedFilesForTask(t).length) {
+    return '<div class="task-detail-section jw-submission-mounted" id="jw-task-submissions-section" role="status">Loading submitted materials…</div>';
+  }
 
   const files = jwSubmittedFilesForTask(t);
   const link = jwSubmittedLinkForTask(t);
@@ -31394,6 +31239,7 @@ function jwEnsureSubmittedMaterialsInTaskPage(taskId = '') {
     const body = page.querySelector('.task-detail-body');
     if (!body) return;
 
+    if (t._jwSummaryOnly && jwLooksSubmittedOrCompleted(t) && !body.querySelector('[data-jw-retry-files]')) jwHydrateSubmission(id);
     const html = jwSubmissionViewerHtml(t);
     if (!html) {
       // A transient auth/summary refresh must not clear a visible submission.
@@ -31408,6 +31254,8 @@ function jwEnsureSubmittedMaterialsInTaskPage(taskId = '') {
       ? jwReviewPanelHtml(t)
       : '';
 
+    const mounted = body.querySelector('#jw-task-submissions-section');
+    if (mounted && mounted._jwContent === html && (!reviewHtml || body.querySelector('.jw-submission-review-mounted'))) return;
     body.querySelectorAll('#jw-task-submissions-section, .jw-submission-mounted').forEach(el => el.remove());
     // Keep the last authorized review controls during a transient account or
     // role refresh. Replace them only when a fresh authorized panel is ready,
@@ -31419,6 +31267,8 @@ function jwEnsureSubmittedMaterialsInTaskPage(taskId = '') {
     const danger = body.querySelector('.task-detail-danger-note');
     if (danger) danger.insertAdjacentHTML('beforebegin', html);
     else body.insertAdjacentHTML('beforeend', html);
+    const section = body.querySelector('#jw-task-submissions-section');
+    if (section) section._jwContent = html;
   } catch (err) {
     console.warn('Could not mount submitted materials section:', err);
   }
@@ -33375,6 +33225,7 @@ function jwSubmissionPayloadFromForm() {
   return { type, payload };
 }
 
+let jwSubmittingWork = false;
 // Submission is now a review hand-off. Only the task owner can complete it,
 // and normal owners must confirm payment first.
 writerSubmitWork = async function() {
@@ -33387,18 +33238,34 @@ writerSubmitWork = async function() {
   try { form = jwSubmissionPayloadFromForm(); }
   catch (error) { notify(error.message); return; }
 
-  setLoading(true);
+  if (jwSubmittingWork) return;
+  jwSubmittingWork = true;
+  const owner = jwTaskLoadUserKey();
+  const controls = document.querySelectorAll('#page-writer-submit :is(input,select,textarea,button):enabled');
+  controls.forEach(el=>el.disabled=true);
+  const zone = document.getElementById('sw-upload-zone');
+  if (zone) zone.inert = true;
+  const submit = document.querySelector('[onclick="writerSubmitWork()"]');
+  const label = submit?.innerHTML;
+  if (submit) submit.textContent = form.type === 'file' ? 'Uploading files…' : 'Submitting…';
   try {
     if (form.type === 'file') {
       if (!_uploadedFiles.length) throw new Error('Please upload at least one file.');
       form.payload.p_submitted_files = await storedSubmittedFiles(id);
     }
+    if (owner !== jwTaskLoadUserKey() || document.getElementById('writer-submit-select')?.value !== id)
+      throw new Error('Order changed. Check the selected order and try again.');
     const { data, error } = await _sb.rpc('jw_submit_task', {
       p_task_id: id,
       ...form.payload
     });
     if (error) throw error;
-    upsertLocalTask(data);
+    if (owner !== jwTaskLoadUserKey()) return;
+    const saved = jwSafeJsonArray(data?.submitted_files);
+    if (data?.id !== id || saved.length !== form.payload.p_submitted_files.length ||
+        form.payload.p_submitted_files.some((entry,i)=>entry.storage_path !== saved[i]?.storage_path))
+      throw new Error('Could not verify all submitted files. Check this order before trying again.');
+    upsertLocalTask({...data,_jwSummaryOnly:false});
     tasks = dedupeTasks(tasks);
     _uploadedFiles = [];
     renderFileList();
@@ -33416,7 +33283,10 @@ writerSubmitWork = async function() {
   } catch (error) {
     notify('Submission failed: ' + (error?.message || error));
   } finally {
-    setLoading(false);
+    jwSubmittingWork = false;
+    controls.forEach(el=>el.disabled=false);
+    if (zone) zone.inert = false;
+    if (submit) submit.innerHTML = label;
   }
 };
 
@@ -33780,14 +33650,38 @@ function jwRememberActiveTaskSnapshot(task) {
   }
 }
 
+// A notification can target an older order outside the dashboard page limit.
+// Fetch that row first and let the profile and order list finish independently.
+let jwLinkedOrder = null;
+async function jwLoadLinkedOrder(id) {
+  const link = jwLinkedOrder = {id, owner:jwTaskLoadUserKey(), state:'loading'};
+  const current = () => jwLinkedOrder === link && currentUser && link.owner === jwTaskLoadUserKey()
+    && id === jwActiveTaskDetailId() && _currentPage === 'task-details';
+  const wrap = document.getElementById('task-details-wrap');
+  if (!wrap || !current()) return;
+  wrap.innerHTML = '<div class="empty-state" role="status">Opening order…</div>';
+  const row = await jwRevalidateActiveTaskDetail(id).catch(()=>null);
+  if (!current()) return;
+  if (row && String(row.id) === id && jwCanKeepActiveTaskSnapshot(row)) {
+    link.state = 'ready';
+    renderTaskDetailsPage();
+    if (__jwStrictWorkspaceBootRunning) jwReleaseWorkspaceAnimation();
+    return;
+  }
+  link.state = 'unavailable';
+  wrap.innerHTML = '<div class="empty-state" role="status"><p>Could not open this order. Check your connection and that you’re signed in with the account that received the email.</p><button class="btn btn-primary" type="button">Retry</button> <button class="btn btn-outline" type="button" onclick="returnFromTaskDetails(event)">Go back</button></div>';
+  wrap.querySelector('button').onclick = () => { if (current()) jwLoadLinkedOrder(id); };
+}
+
 async function jwRevalidateActiveTaskDetail(taskId) {
   const id = String(taskId || '').trim();
+  const direct = jwLinkedOrder?.id === id && jwLinkedOrder.state === 'loading';
   if (!id || !currentUser || typeof _sb === 'undefined') return null;
-  if (_jwActiveTaskRevalidation?.id === id) return _jwActiveTaskRevalidation.promise;
-  if (_jwActiveTaskRevalidatedId === id && Date.now() - _jwActiveTaskRevalidatedAt < 1500) return null;
-
   const key = jwTaskLoadUserKey();
-  const promise = _sb.from('jw_tasks').select('*').eq('id', id).maybeSingle()
+  if (_jwActiveTaskRevalidation?.id === id && _jwActiveTaskRevalidation.key === key &&
+      (!direct || _jwActiveTaskRevalidation.direct)) return _jwActiveTaskRevalidation.promise;
+  if (!direct && _jwActiveTaskRevalidatedId === id && Date.now() - _jwActiveTaskRevalidatedAt < 1500) return null;
+  const promise = jwPromiseTimeout(_sb.from('jw_tasks').select('*').eq('id', id).maybeSingle(), 12000, 'Open order')
     .then(({ data, error }) => {
       if (key !== jwTaskLoadUserKey() || id !== jwActiveTaskDetailId()) return null;
       _jwActiveTaskRevalidatedId = id;
@@ -33795,6 +33689,11 @@ async function jwRevalidateActiveTaskDetail(taskId) {
       if (error) {
         console.warn('Open task revalidation was delayed; keeping the visible task:', error);
         return null;
+      }
+      if (direct && (!data || String(data.id) !== id || !jwCanKeepActiveTaskSnapshot(data))) return null;
+      const latest = getTaskById(id);
+      if (data && latest?.submitted_at && (!data.submitted_at || Date.parse(latest.submitted_at)>Date.parse(data.submitted_at))) {
+        return latest._jwSummaryOnly === false ? latest : jwEnsureFullTaskLoaded(id,true);
       }
       if (!data) {
         // An empty PostgREST result can be caused by a session refresh, a
@@ -33819,7 +33718,7 @@ async function jwRevalidateActiveTaskDetail(taskId) {
       const full = { ...data, _jwSummaryOnly:false };
       if (typeof upsertLocalTask === 'function') upsertLocalTask(full);
       jwRememberActiveTaskSnapshot(full);
-      if (jwTaskDetailIsOpen() && typeof renderTaskDetailsPage === 'function') renderTaskDetailsPage();
+      if (!direct && jwTaskDetailIsOpen() && typeof renderTaskDetailsPage === 'function') renderTaskDetailsPage();
       return full;
     })
     .catch(error => {
@@ -33830,7 +33729,7 @@ async function jwRevalidateActiveTaskDetail(taskId) {
       if (_jwActiveTaskRevalidation?.promise === promise) _jwActiveTaskRevalidation = null;
     });
 
-  _jwActiveTaskRevalidation = { id, promise };
+  _jwActiveTaskRevalidation = { id, key, direct, promise };
   return promise;
 }
 
@@ -33862,7 +33761,6 @@ function jwMergeTaskCachePreservingActive(rows) {
       const fullSelected = typeof jwMergeTaskDetailRecord === 'function'
         ? jwMergeTaskDetailRecord(snapshot.task, selected)
         : { ...snapshot.task, ...selected };
-      fullSelected._jwSummaryOnly = false;
       const selectedIndex = merged.indexOf(selected);
       merged[selectedIndex] = fullSelected;
       jwRememberActiveTaskSnapshot(fullSelected);
@@ -33994,6 +33892,36 @@ dbGetTasks = async function() {
   return promise;
 };
 
+const jwSubmissionLoads = new Set();
+async function jwHydrateSubmission(id) {
+  const scope = jwOrderScope(id);
+  if (jwSubmissionLoads.has(scope)) return;
+  jwSubmissionLoads.add(scope);
+  const active = () => scope === jwOrderScope(jwActiveTaskDetailId()) && _currentPage === 'task-details';
+  try {
+    for (let attempt=0;attempt<3 && active();attempt++) {
+      if (attempt) await new Promise(resolve=>setTimeout(resolve,attempt*800));
+      if (!active()) return;
+      const full = await jwEnsureFullTaskLoaded(id).catch(()=>null);
+      if (!active()) return;
+      if (full && full.id === id && canCurrentUserSeeTask(full)) {
+        jwEnsureSubmittedMaterialsInTaskPage(id);
+        return;
+      }
+    }
+    if (active()) {
+      const box = document.querySelector('#jw-task-submissions-section[role="status"]');
+      if (box) {
+        box.innerHTML = 'Could not load submitted files. <button type="button" data-jw-retry-files class="btn btn-outline">Retry</button>';
+        box.querySelector('button').onclick = () => {
+          box.textContent = 'Loading submitted materials…';
+          jwHydrateSubmission(id);
+        };
+      }
+    }
+  } finally { jwSubmissionLoads.delete(scope); }
+}
+
 async function jwEnsureFullTaskLoaded(taskId, force = false) {
   const id = String(taskId || '').trim();
   if (!id || typeof _sb === 'undefined') return null;
@@ -34003,11 +33931,13 @@ async function jwEnsureFullTaskLoaded(taskId, force = false) {
   const loadKey = JSON.stringify([owner,id]);
   if (_jwFullTaskLoads.has(loadKey)) return _jwFullTaskLoads.get(loadKey);
 
-  const request = _sb.from('jw_tasks').select('*').eq('id', id).maybeSingle()
+  const request = jwPromiseTimeout(_sb.from('jw_tasks').select('*').eq('id', id).maybeSingle(), 20000, 'Order files')
     .then(({ data, error }) => {
       if (owner !== jwTaskLoadUserKey()) return null;
       if (error) throw error;
       if (!data || String(data.id) !== id) return null;
+      const latest = getTaskById(id);
+      if (latest?.submitted_at && (!data.submitted_at || Date.parse(latest.submitted_at)>Date.parse(data.submitted_at))) return null;
       const full = { ...data, _jwSummaryOnly:false };
       if (typeof upsertLocalTask === 'function') upsertLocalTask(full);
       jwRememberActiveTaskSnapshot(full);
@@ -34242,6 +34172,8 @@ function jwApplyBackgroundWorkspaceResults(profileResult, taskResult) {
   try {
     const target = _currentPage || (typeof getHomePage === 'function' ? getHomePage() : '');
     if (target && document.getElementById('page-' + target)) {
+      if (target === 'task-details' && typeof jwLinkedOrder !== 'undefined' && jwLinkedOrder &&
+          jwLinkedOrder.owner === jwTaskLoadUserKey() && jwLinkedOrder.id === jwActiveTaskDetailId()) return;
       navigate(target, { skipHistory:true });
       // Refreshing a task URL bypasses the list click that normally loads files.
       if (target === 'task-details') {
@@ -34322,6 +34254,9 @@ jwStrictWorkspaceBoot = function(reason = 'login') {
   }
 
   const startedAt = Date.now();
+  if (_currentPage === 'task-details' && jwActiveTaskDetailId() && location.hash.startsWith('#task=')) {
+    jwLoadLinkedOrder(jwActiveTaskDetailId());
+  }
   const work = jwLoadWorkspaceInBackground(reason);
   const release = () => {
     if (!__jwStrictWorkspaceBootRunning) return;
@@ -35395,7 +35330,7 @@ function jwRenderLiveWorkspace(taskId = '') {
     'writer-bids': () => renderWriterBidsPage(),
     'writer-earnings': () => renderWriterEarningsPage(),
     'writer-revisions': () => renderRevisions(),
-    'writer-submit': () => { populateWriterSubmitSelect(); showSelectedSubmitTask(); },
+    'writer-submit': () => { if (!jwSubmittingWork) { populateWriterSubmitSelect(); showSelectedSubmitTask(); } },
     'writer-tracker': () => populateWriterTrackerSelect(),
     'emp-dashboard': () => renderEmpDashboard(),
     'student-dashboard': () => renderStudentDashboard(),
@@ -35415,7 +35350,7 @@ function jwRenderLiveWorkspace(taskId = '') {
     'admin-commission': () => renderCommissionDashboard()
   };
   try { renderers[page]?.(); } catch (error) { console.warn('Live page render warning:', error); }
-  if (page === 'task-details' && (!taskId || String(_activeTaskDetailId || '') === String(taskId))) {
+  if (page === 'task-details' && (!taskId || jwActiveTaskDetailId() === String(taskId))) {
     try { renderTaskDetailsPage(); } catch {}
   }
   if (taskId && _activeTaskModalId === taskId && document.getElementById('modal-view-task')?.classList.contains('open')) {
@@ -35473,10 +35408,13 @@ subscribeRealtime = function() {
         if (String(old.id || '') === jwActiveTaskDetailId()) _jwActiveTaskSnapshot = null;
         tasks = tasks.filter(task => String(task.id) !== String(old.id));
       } else if (row?.id) {
-        const liveRow = { ...row, _jwSummaryOnly:false };
+        // Realtime may omit large columns. Never treat a partial event as a full record.
+        const partial = !Object.hasOwn(row,'submitted_files') || !Object.hasOwn(row,'instruction_files') ||
+          (row.status === 'submitted' && !jwSafeJsonArray(row.submitted_files).length && !row.submitted_text && !row.submitted_link);
+        const liveRow = { ...row, _jwSummaryOnly:partial };
         if (!row.duplicate_of || isJwAdmin()) upsertLocalTask(liveRow);
         else tasks = tasks.filter(task => String(task.id) !== String(row.id));
-        if (String(row.id) === jwActiveTaskDetailId()) jwRememberActiveTaskSnapshot(liveRow);
+        if (String(row.id) === jwActiveTaskDetailId()) jwRememberActiveTaskSnapshot(getTaskById(row.id));
       }
       tasks = dedupeTasks(tasks);
 
@@ -35624,6 +35562,7 @@ if (typeof doLogout === 'function' && !doLogout.__jwLiveCoherenceCleanup) {
     window.__jwLastRenderedTaskSnapshot = null;
     window.__jwStableTaskReturn = null;
     window._activeTaskDetailId = '';
+    jwLinkedOrder = null;
     document.getElementById('task-details-wrap')?.replaceChildren();
     window.__jwTaskDetailMemory = new Map();
     try {
@@ -35888,6 +35827,8 @@ if (typeof window.taskDetailActionsHtml === 'function' && !window.taskDetailActi
 if (typeof window.renderTaskDetailsPage === 'function' && !window.renderTaskDetailsPage.__jwWorkflowPanel) {
   const jwOriginalRenderTaskDetails = window.renderTaskDetailsPage;
   window.renderTaskDetailsPage = function() {
+    if (jwLinkedOrder && jwLinkedOrder.owner === jwTaskLoadUserKey() &&
+        jwLinkedOrder.id === jwActiveTaskDetailId() && jwLinkedOrder.state !== 'ready') return;
     const result = jwOriginalRenderTaskDetails.apply(this, arguments);
     const detailId = String(window._activeTaskDetailId || '').trim();
     const rememberedTask = window.__jwTaskDetailMemory instanceof Map ? window.__jwTaskDetailMemory.get(detailId.toLowerCase()) : null;

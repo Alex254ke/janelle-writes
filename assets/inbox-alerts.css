@@ -66,7 +66,21 @@ body.dark-mode {
   --chat-paper:#203a4b; --chat-ink:#f2f9ff; --chat-label:#86eadb;
   --chat-unread:#ff9bab; --chat-tint:#392331;
 }
-#app-shell .message-unread-badge:not(.show){display:none!important}
+#app-shell .message-unread-badge:not(.show),#mobile-msg-unread-badge:not(.show){display:none!important}
+.mobile-app-nav [data-mobile-page="messages"]{position:relative}
+#mobile-app-nav #mobile-msg-unread-badge.show{
+  display:inline-flex;position:absolute;top:4px;right:calc(50% - 26px);
+  background:#ca163f!important;color:white!important;font-size:11px;min-width:19px;height:19px
+}
+#jw-notification-panel .jw-notification-item.chat-alert.unread{
+  background:var(--chat-tint)!important;border-left:4px solid #ed3456
+}
+#jw-notification-panel .chat-alert.unread .jw-notification-item-title{color:var(--chat-unread)!important}
+#jw-notification-panel .chat-alert.unread .jw-notification-dot{background:#ca163f;color:white}
+.jw-bid-chat .bid-chat-history article:not(.mine){background:var(--chat-paper)!important;color:var(--chat-ink)!important}
+.jw-bid-chat .bid-chat-history article:not(.mine) small{color:var(--chat-label)}
+.jw-bid-chat .bid-chat-history article.mine :is(small,div){color:white!important}
+.jw-bid-chat form button.btn-primary{background:var(--chat-out)!important;color:white!important}
 #app-shell .message-unread-badge.show {
   background:#ca163f!important;color:white!important;min-width:21px;height:21px;
   border:0!important;border-radius:99px;font:800 11px/1 'DM Sans',sans-serif;
