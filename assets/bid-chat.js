@@ -61,11 +61,10 @@ const jwBidChat = (()=>{
         const signature=JSON.stringify(result.messages.map(m=>m.id));
         if(signature!==last){
           last=signature;
-          const atTop=history.scrollTop<10,oldHeight=history.scrollHeight;
-          history.innerHTML=result.messages.map(m=>`<article class="${m.mine?'mine':''}"><small>${m.mine?'You':esc(result.name)} · ${esc(new Date(m.at).toLocaleString([], {dateStyle:'short',timeStyle:'short'}))}</small><div>${esc(m.text)}</div></article>`).join('') ||
+          const follow=history.scrollHeight-history.clientHeight-history.scrollTop<=60;
+          history.innerHTML=[...result.messages].reverse().map(m=>`<article class="${m.mine?'mine':''}"><small>${m.mine?'You':esc(result.name)} · ${esc(new Date(m.at).toLocaleString([], {dateStyle:'short',timeStyle:'short'}))}</small><div>${esc(m.text)}</div></article>`).join('') ||
             '<div class="bid-chat-empty">No messages yet. Only the employer and this bidder can see this conversation.</div>';
-          if(text||atTop)history.scrollTop=0;
-          else history.scrollTop+=history.scrollHeight-oldHeight;
+          if(text||follow)history.scrollTop=history.scrollHeight;
         }
         if(!document.hidden)for(const m of result.messages){
           if(m.unread&&!seen.has(m.id)){

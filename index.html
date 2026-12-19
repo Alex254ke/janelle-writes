@@ -17377,7 +17377,7 @@ function jwListAnchor(page,id) {
 }
 
 function jwListScrollers(page) {
-  return page ? [...page.querySelectorAll('.table-wrap,.table-responsive,.message-conversation-list,.message-thread,.message-room-thread,.orders-list')] : [];
+  return page ? [...page.querySelectorAll('.table-wrap,.table-responsive,.message-conversation-list,.orders-list')] : [];
 }
 
 function jwPositionPage(name,saved) {
@@ -20545,11 +20545,11 @@ async function jwMarkTaskMessagesReadAtomic(t) {
 function jwSetMessageComposerBusy(input, busy) {
   if (!input) return;
   const button = input.closest('.message-composer, .message-room-composer')?.querySelector('button');
-  input.disabled = !!busy;
+  input.readOnly = !!busy;
+  input.setAttribute('aria-busy', String(!!busy));
   if (!button) return;
   button.disabled = !!busy;
-  const label = button.querySelector('span');
-  if (label) label.textContent = busy ? 'Sending…' : 'Send';
+  button.setAttribute('aria-label', busy ? 'Sending message' : 'Send message');
 }
 function isStudentOrder(t) {
   return !!(t?.student_order || t?.order_type === 'international_student');
@@ -20595,7 +20595,7 @@ function setUnreadBadge(id, count) {
   if (!el) return;
   el.textContent = count > 99 ? '99+' : String(count);
   el.title = count === 1 ? '1 unread message' : `${count} unread messages`;
-  el.classList.add('show');
+  el.classList.toggle('show', count > 0);
 }
 function messageOptionLabel(t) {
   const unread = unreadMessagesForTask(t);
@@ -20658,10 +20658,10 @@ function renderMessageConversationList(listOverride, selectedId) {
     return String(b.id || '').localeCompare(String(a.id || ''));
   });
   if (!sorted.length) {
-    wrap.innerHTML = '<div class="message-conversation-empty">No message conversations yet.<br>Open an assigned order and click <strong>Message</strong> to start one.</div>';
+    jwChatMarkup(wrap, '<div class="message-conversation-empty">No message conversations yet.<br>Open an assigned order and click <strong>Message</strong> to start one.</div>');
     return;
   }
-  wrap.innerHTML = sorted.map(t => {
+  jwChatMarkup(wrap, sorted.map(t => {
     const messages = visibleMessagesForCurrentUser(t);
     const last = latestMessage(messages);
     const unread = unreadMessagesForTask(t);
@@ -20676,7 +20676,7 @@ function renderMessageConversationList(listOverride, selectedId) {
       <div class="message-conversation-meta">With ${esc(conversationOtherName(t))} · ${esc(when)}</div>
       <div class="message-conversation-preview">${esc(preview)}</div>
     </div>`;
-  }).join('');
+  }).join(''));
 }
 function selectMessageThread(id) {
   const sel = document.getElementById('msg-order-select');
@@ -20692,7 +20692,6 @@ function renderMessagesPage() {
   // Realtime and background reconciliation must keep the authorized chat open.
   sel.value = list.some(t => t.id === requestedId) ? requestedId : '';
   _preselectMessageTaskId = null;
-  renderMessageConversationList(list, sel.value);
   loadMessageThread();
 }
 function loadMessageThread() {
@@ -20704,36 +20703,25 @@ function loadMessageThread() {
   const channelSelect = document.getElementById('msg-student-channel');
   const title = document.getElementById('msg-thread-title');
   if (!t || !canCurrentUserSeeTask(t)) {
-    summary.innerHTML = 'Open a previous conversation or message directly from an order.';
-    title.textContent = 'Messages';
-    thread.innerHTML = '<div class="empty-state"><div class="empty-icon">💬</div><p>Your message inbox will appear here. Open a conversation from the left or click Message from a specific order.</p></div>';
+    jwChatMarkup(summary, 'Open a previous conversation or message directly from an order.');
+    jwChatMarkup(title, 'Messages');
+    thread._chatKey = null;
+    jwChatMarkup(thread, '<div class="empty-state"><div class="empty-icon">💬</div><p>Your message inbox will appear here. Open a conversation from the left or click Message from a specific order.</p></div>');
     composer.style.display = 'none';
     if (channelSelect) channelSelect.style.display = 'none';
     renderMessageConversationList(messageableTasks(), '');
     return;
   }
-  title.innerHTML = `${esc(t.id)} — ${esc(t.subject)}`;
-  summary.innerHTML = isStudentOrder(t)
+  jwChatMarkup(title, `${esc(t.id)} — ${esc(t.subject)}`);
+  jwChatMarkup(summary, isStudentOrder(t)
     ? `<strong>${esc(t.subject)}</strong><br>Status: ${statusBadgeForTask(t)}<br>Support: Janelle Writes Admin<br>Writer: ${esc(t.taken_by_name || t.taken_by || 'Unassigned')}`
-    : `<strong>${esc(t.subject)}</strong><br>Status: ${statusBadgeForTask(t)}<br>Employer: ${esc(t.posted_by_name || t.posted_by || '—')}<br>Writer: ${esc(t.taken_by_name || t.taken_by || 'Unassigned')}`;
+    : `<strong>${esc(t.subject)}</strong><br>Status: ${statusBadgeForTask(t)}<br>Employer: ${esc(t.posted_by_name || t.posted_by || '—')}<br>Writer: ${esc(t.taken_by_name || t.taken_by || 'Unassigned')}`);
   markTaskMessagesRead(t);
-  const messages = messagesNewestFirst(visibleMessagesForCurrentUser(t));
+  const messages = messagesOldestFirst(visibleMessagesForCurrentUser(t));
   const currentOption = Array.from(document.getElementById('msg-order-select').options).find(opt => opt.value === t.id);
   if (currentOption) currentOption.textContent = messageOptionLabel(t);
   renderMessageConversationList(messageableTasks(), t.id);
-  if (!messages.length) {
-    thread.innerHTML = '<div class="empty-state"><div class="empty-icon">💬</div><p>No messages yet. Start the conversation below.</p></div>';
-  } else {
-    thread.innerHTML = messages.map(m => {
-      const mine = m.sender_email === currentUser.email;
-      const when = m.at ? new Date(m.at).toLocaleString([], { dateStyle:'medium', timeStyle:'short' }) : '';
-      return `<div class="message-bubble ${mine ? 'mine' : ''}">
-        <div class="message-meta">${esc(m.sender_name || m.sender_email || 'User')} · ${esc(m.sender_role || '')} · ${esc(when)}</div>
-        <div class="message-text">${esc(m.body || '')}</div>
-      </div>`;
-    }).join('');
-    thread.scrollTop = 0;
-  }
+  jwPaintThread(thread, t.id, messages.map(m => jwChatBubble(t, m)));
   composer.style.display = '';
   if (channelSelect) channelSelect.style.display = isStudentOrder(t) && isJwAdmin() ? '' : 'none';
 }
@@ -20796,6 +20784,56 @@ function messageSentAtValue(message) {
   const value = message?.at || message?.created_at || message?.sent_at || '';
   const parsed = value ? new Date(value).getTime() : 0;
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function messagesOldestFirst(messages) {
+  // Keep server insertion order for messages sharing the same timestamp.
+  return [...(Array.isArray(messages) ? messages : [])].sort((a,b) => messageSentAtValue(a) - messageSentAtValue(b));
+}
+
+function jwChatMarkup(node, html) {
+  if (node._chatSource === html && node.firstChild) return;
+  node.innerHTML = html;
+  node._chatSource = html;
+}
+
+function jwPaintThread(thread, id, rows, empty = '<div class="empty-state"><p>No messages yet. Start the conversation below.</p></div>') {
+  const key = JSON.stringify([currentUser.email, id]);
+  const same = thread._chatKey === key && !!thread.firstChild;
+  const previous = same ? thread._chatRows : [];
+  const follow = !same || thread.scrollHeight - thread.clientHeight - thread.scrollTop <= 60;
+  thread._chatKey = key;
+  thread._chatSource = null;
+  thread._chatRows = rows;
+  thread._sentNow = same && rows.length > previous.length && rows.at(-1).includes('class="message-bubble mine"');
+  if (!rows.length) {
+    if (!same || previous.length) thread.innerHTML = empty;
+    return;
+  }
+  if (!previous.length || thread.children.length !== previous.length) {
+    thread.innerHTML = rows.join('');
+  } else {
+    // Keep existing bubbles mounted through read receipts and send acknowledgements.
+    while (thread.children.length > rows.length) thread.lastElementChild.remove();
+    for (let i = 0; i < Math.min(previous.length, rows.length); i++) {
+      if (previous[i] !== rows[i]) thread.children[i].outerHTML = rows[i];
+    }
+    if (rows.length > previous.length) thread.insertAdjacentHTML('beforeend', rows.slice(previous.length).join(''));
+  }
+  if (follow || thread._sentNow) thread.scrollTop = thread.scrollHeight;
+}
+
+function jwChatBubble(t, m) {
+  const mine = String(m.sender_email || '').toLowerCase() === currentUser.email.toLowerCase();
+  const when = m.at ? new Date(m.at).toLocaleString([], { dateStyle:'medium', timeStyle:'short' }) : '';
+  const admin = m.sender_role === 'admin' || isJwAdminEmail(m.sender_email);
+  const channel = isStudentOrder(t) && m.channel ? ` · ${m.channel === 'student' ? 'Student channel' : 'Writer channel'}` : '';
+  return `<div class="message-bubble ${mine ? 'mine' : ''}">
+    <div class="message-meta ${admin ? 'admin-message-meta' : ''}">
+      ${esc(m.sender_name || m.sender_email || 'User')} ${admin ? adminBadgeHtml('dark') : ''} · ${esc(senderRoleLabel(m.sender_role))}${esc(channel)} · ${esc(when)}
+    </div>
+    <div class="message-text">${esc(m.body || '')}</div>
+  </div>`;
 }
 
 function messagesNewestFirst(messages) {
@@ -21056,6 +21094,7 @@ function handleMessageEnterKey(e) {
   if (!target || !['msg-input','admin-student-msg-input','message-room-input'].includes(target.id)) return;
 
   // Enter sends the message. Shift + Enter still allows a new line.
+  if (target.readOnly || e.isComposing) return;
   if (!e.shiftKey) {
     e.preventDefault();
     if (target.id === 'msg-input') sendTaskMessage();
@@ -22011,29 +22050,6 @@ sendTaskMessage = async function() {
   }
 };
 
-const _jwAdminOrigLoadMessageThread = loadMessageThread;
-loadMessageThread = function() {
-  _jwAdminOrigLoadMessageThread();
-  const id = document.getElementById('msg-order-select')?.value;
-  const t = getTaskById(id);
-  const thread = document.getElementById('msg-thread');
-  if (!t || !thread || !canCurrentUserSeeTask(t)) return;
-  const visible = visibleMessagesForCurrentUser(t);
-  if (!visible.length) return;
-  thread.innerHTML = messagesNewestFirst(visible).map(m => {
-    const mine = m.sender_email === currentUser.email;
-    const when = m.at ? new Date(m.at).toLocaleString([], { dateStyle:'medium', timeStyle:'short' }) : '';
-    const admin = m.sender_role === 'admin' || isJwAdminEmail(m.sender_email);
-    const channel = isStudentOrder(t) && m.channel ? ` · ${m.channel === 'student' ? 'Student channel' : 'Writer channel'}` : '';
-    return `<div class="message-bubble ${mine ? 'mine' : ''}">
-      <div class="message-meta ${admin ? 'admin-message-meta' : ''}">
-        ${esc(m.sender_name || m.sender_email || 'User')} ${admin ? adminBadgeHtml('dark') : ''} · ${esc(senderRoleLabel(m.sender_role))}${esc(channel)} · ${esc(when)}
-      </div>
-      <div class="message-text">${esc(m.body || '')}</div>
-    </div>`;
-  }).join('');
-  thread.scrollTop = 0;
-};
 
 function renderAdminControlPage() {
   const el = document.getElementById('admin-control-wrap');
@@ -23109,47 +23125,48 @@ function renderAdminStudentMessagesPage() {
   }
   const list = [...adminStudentOrders()].sort((a, b) => messageSortValue(b) - messageSortValue(a));
   if (!list.length) {
+    listWrap._chatSource = null;
     listWrap.innerHTML = `<div class="message-conversation-empty">No student order conversations yet.</div>`;
+    thread._chatKey = null;
     thread.innerHTML = `<div class="empty-state"><div class="empty-icon">🎓</div><p>No student messages yet.</p></div>`;
     if (composer) composer.style.display = 'none';
     return;
   }
   const selected = list.find(t => t.id === _adminStudentMessageTaskId) || null;
 
-  listWrap.innerHTML = list.map(t => {
+  if (selected) markTaskMessagesRead(selected);
+  jwChatMarkup(listWrap, list.map(t => {
+    const unread = unreadMessagesForTask(t);
     const info = adminStudentMessageLabel(t);
     const preview = info.last ? `${info.last.sender_name || info.last.sender_email || 'User'}: ${info.last.body || ''}` : 'No messages yet.';
     return `<div class="message-conversation-card ${t.id === selected?.id ? 'active' : ''}" onclick="adminSelectStudentMessageThread('${esc(t.id)}')">
       <div class="message-conversation-top">
         <span class="message-conversation-id">${esc(t.id)}</span>
-        <span class="message-unread-badge show">${info.messages.length}</span>
+        <span class="message-unread-badge show">${unread}</span>
       </div>
       <div class="message-conversation-subject">${esc(t.subject || 'Untitled order')}</div>
       <div class="message-conversation-meta">Student: ${esc(t.posted_by_name || t.posted_by || 'Student')} · ${esc(info.when)}</div>
       <div class="message-conversation-preview">${esc(preview)}</div>
     </div>`;
-  }).join('');
+  }).join(''));
 
   if (!selected) {
     if (title) title.textContent = 'Student Messages';
     if (summary) summary.textContent = 'Choose a conversation to read and reply.';
+    thread._chatKey = null;
     thread.innerHTML = `<div class="empty-state"><div class="empty-icon"><i class="bi bi-chat-square-text" aria-hidden="true"></i></div><p>Select a student assignment conversation.</p></div>`;
     if (composer) composer.style.display = 'none';
     return;
   }
 
-  markTaskMessagesRead(selected);
-  const messages = messagesNewestFirst(getTaskMessages(selected));
+  const messages = messagesOldestFirst(getTaskMessages(selected));
   if (title) title.innerHTML = `${esc(selected.id)} — ${esc(selected.subject || 'Student order')}`;
   if (summary) summary.innerHTML = `
     <strong>Student:</strong> ${esc(selected.posted_by_name || selected.posted_by || 'Student')}<br>
     <strong>Writer:</strong> ${esc(selected.taken_by_name || selected.taken_by || 'Unassigned')}<br>
     <strong>Student paid:</strong> ${esc(adminStudentOrderAmount(selected))} · <strong>Writer payout:</strong> ${esc(typeof writerPayoutText === 'function' ? writerPayoutText(selected) : 'KES ' + (Number(selected.pages || 0) * 300).toLocaleString())}
   `;
-  if (!messages.length) {
-    thread.innerHTML = `<div class="empty-state"><div class="empty-icon">💬</div><p>No messages yet. Use the composer below to message the student or assigned writer.</p></div>`;
-  } else {
-    thread.innerHTML = messages.map(m => {
+  jwPaintThread(thread, selected.id, messages.map(m => {
       const channel = messageChannelForUser(selected, m);
       const mine = m.sender_email === currentUser.email;
       const when = m.at ? new Date(m.at).toLocaleString([], { dateStyle:'medium', timeStyle:'short' }) : '';
@@ -23160,9 +23177,7 @@ function renderAdminStudentMessagesPage() {
         </div>
         <div class="message-text">${esc(m.body || '')}</div>
       </div>`;
-    }).join('');
-    thread.scrollTop = 0;
-  }
+  }));
   if (composer) composer.style.display = '';
 }
 
@@ -26217,7 +26232,7 @@ function styleAdminStudentMessageOverlays() {
   const thread = document.getElementById('admin-student-msg-thread');
   const task = getTaskById(_adminStudentMessageTaskId);
   if (thread && task) {
-    const messages = messagesNewestFirst(getTaskMessages(task));
+    const messages = messagesOldestFirst(getTaskMessages(task));
     thread.querySelectorAll('.message-bubble').forEach((bubble, idx) => {
       const msg = messages[idx];
       if (!msg) return;
@@ -32600,11 +32615,13 @@ function jwRefreshMessageRoomPreservingDraft() {
   const draft = input?.value || '';
   const selection = input ? [input.selectionStart, input.selectionEnd] : null;
   const focused = document.activeElement === input;
-  const busy = !!input?.disabled;
+  const busy = !!input?.readOnly;
   const thread = document.getElementById('message-room-thread');
   const scrollTop = thread?.scrollTop || 0;
+  const atBottom = thread && thread.scrollHeight - thread.clientHeight - scrollTop <= 60;
   renderMessageRoomPage();
   const nextInput = document.getElementById('message-room-input');
+  if (nextInput === input) return;
   if (nextInput) {
     nextInput.value = draft;
     jwSetMessageComposerBusy(nextInput, busy);
@@ -32613,12 +32630,8 @@ function jwRefreshMessageRoomPreservingDraft() {
       if (selection) nextInput.setSelectionRange(...selection);
     }
   }
-  // renderMessageRoomPage schedules an initial scroll reset; retain the reader's
-  // position after that reset when an incoming update refreshes an existing chat.
-  setTimeout(() => {
-    const nextThread = document.getElementById('message-room-thread');
-    if (nextThread) nextThread.scrollTop = scrollTop;
-  }, 40);
+  const nextThread = document.getElementById('message-room-thread');
+  if (nextThread && thread && !atBottom) nextThread.scrollTop = scrollTop;
 }
 
 function renderMessageRoomPage() {
@@ -32638,12 +32651,12 @@ function renderMessageRoomPage() {
   }
 
   const msgs = markTaskMessagesRead(t);
-  const visible = messagesNewestFirst(visibleMessagesForCurrentUser(t, msgs));
+  const visible = messagesOldestFirst(visibleMessagesForCurrentUser(t, msgs));
   const other = conversationOtherName(t);
   const otherInitials = String(other || 'JW').trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase() || 'JW';
   const status = typeof statusBadgeForTask === 'function' ? statusBadgeForTask(t) : esc(t.status || '—');
 
-  wrap.innerHTML = `
+  const roomHtml = `
     <div class="message-room-shell">
       <div class="message-room-head">
         <button class="jw-room-header-button" type="button" onclick="jwMessageRoomBack(event)" aria-label="Back to conversations">
@@ -32667,16 +32680,7 @@ function renderMessageRoomPage() {
           <div class="jw-room-fact"><small>Writer</small><strong>${esc(t.taken_by_name || t.taken_by || 'Unassigned')}</strong></div>
         </div>
         ${typeof jwMessageMobileContextHtml === 'function' ? jwMessageMobileContextHtml(t) : ''}
-        <div class="message-room-thread" id="message-room-thread">
-          ${visible.length ? visible.map(m => {
-            const mine = String(m.sender_email || '').toLowerCase() === String(currentUser.email || '').toLowerCase();
-            const when = m.at ? new Date(m.at).toLocaleString([], { dateStyle:'medium', timeStyle:'short' }) : '';
-            return `<div class="message-bubble ${mine ? 'mine' : ''}">
-              <div class="message-meta">${esc(m.sender_name || m.sender_email || 'User')} · ${esc(m.sender_role || '')} · ${esc(when)}</div>
-              <div class="message-text">${esc(m.body || '')}</div>
-            </div>`;
-          }).join('') : `<div class="empty-state"><div class="empty-icon">💬</div><p>No messages yet. Start the conversation below.</p></div>`}
-        </div>
+        <div class="message-room-thread" id="message-room-thread" role="log"></div>
         <div class="message-room-composer">
           <textarea id="message-room-input" class="form-textarea" maxlength="5000" placeholder="Write a clear task update... (Enter to send)" aria-label="Message"></textarea>
           <button class="btn btn-primary" onclick="sendMessageRoomMessage()" aria-label="Send message"><i class="bi bi-send" aria-hidden="true"></i><span>Send</span></button>
@@ -32685,10 +32689,22 @@ function renderMessageRoomPage() {
       </div>
     </div>`;
 
-  setTimeout(() => {
-    const thread = document.getElementById('message-room-thread');
-    if (thread) thread.scrollTop = 0;
-  }, 30);
+  const roomKey = JSON.stringify([currentUser.email, t.id]);
+  if (wrap._roomKey !== roomKey || !wrap.querySelector('#message-room-thread')) {
+    wrap.innerHTML = roomHtml;
+    wrap._roomKey = roomKey;
+  } else if (wrap._roomHtml !== roomHtml) {
+    const template = document.createElement('template');
+    template.innerHTML = roomHtml;
+    const body = wrap.querySelector('.message-room-body');
+    wrap.querySelector('.message-room-head').replaceWith(template.content.querySelector('.message-room-head'));
+    const thread = body.querySelector('#message-room-thread');
+    while (thread.previousSibling) thread.previousSibling.remove();
+    const fresh = template.content.querySelector('#message-room-thread');
+    while (fresh.previousSibling) body.prepend(fresh.previousSibling);
+  }
+  wrap._roomHtml = roomHtml;
+  jwPaintThread(wrap.querySelector('#message-room-thread'), t.id, visible.map(m => jwChatBubble(t, m)));
 
   try { updateBadges(); } catch {}
 }
@@ -32908,11 +32924,11 @@ if (typeof renderMessageConversationList === 'function' && !renderMessageConvers
     });
 
     if (!sorted.length) {
-      wrap.innerHTML = '<div class="message-conversation-empty">No message conversations yet.<br>Open an assigned order and click <strong>Message</strong> to start one.</div>';
+      jwChatMarkup(wrap, '<div class="message-conversation-empty">No message conversations yet.<br>Open an assigned order and click <strong>Message</strong> to start one.</div>');
       return;
     }
 
-    wrap.innerHTML = sorted.map(t => {
+    jwChatMarkup(wrap, sorted.map(t => {
       const messages = visibleMessagesForCurrentUser(t);
       const last = latestMessage(messages);
       const unread = unreadMessagesForTask(t);
@@ -32928,7 +32944,7 @@ if (typeof renderMessageConversationList === 'function' && !renderMessageConvers
         <div class="message-conversation-meta">With ${esc(conversationOtherName(t))} · ${esc(when)}</div>
         <div class="message-conversation-preview">${esc(preview)}</div>
       </div>`;
-    }).join('');
+    }).join(''));
   };
 
   renderMessageConversationList.__jwFinalMobileCardsPatched = true;
@@ -34716,14 +34732,14 @@ function jwUpdateMessageContext(scope = 'standard') {
   if (!rail) return;
   const task = jwMessageContextTask(scope);
   if (!task || (scope !== 'admin' && !canCurrentUserSeeTask(task))) {
-    rail.innerHTML = `<div class="jw-context-empty">
+    jwChatMarkup(rail, `<div class="jw-context-empty">
       <div><i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i>
       <strong>Select a conversation</strong>
       <span>Task details, authorized participants, deadlines, and shared files will appear here.</span></div>
-    </div>`;
+    </div>`);
     return;
   }
-  rail.innerHTML = jwMessageContextHtml(task, scope);
+  jwChatMarkup(rail, jwMessageContextHtml(task, scope));
 }
 
 function jwOpenCurrentMessageTask(scope = 'standard') {
@@ -34754,7 +34770,7 @@ function jwEnhanceMessageCards(scope = 'standard') {
     const badge = card.querySelector('.message-unread-badge');
     const unread = Number.parseInt(String(badge?.textContent || '0').replace(/\D/g, ''), 10) || 0;
     card.dataset.unread = unread > 0 ? 'true' : 'false';
-    if (badge) badge.style.visibility = unread > 0 ? 'visible' : 'hidden';
+    if (badge) badge.classList.toggle('show', unread > 0);
   });
 
   if (cfg.count) cfg.count.textContent = String(cards.length);
@@ -34808,11 +34824,9 @@ if (typeof renderMessageConversationList === 'function' && !renderMessageConvers
     const list = document.getElementById('msg-conversation-list');
     const scrollTop = list?.scrollTop || 0;
     const result = __jwOriginalPremiumConversationList.apply(this, arguments);
+    // Apply avatars, unread counts and filters before the browser paints.
+    jwEnhanceMessageCards('standard');
     if (list) list.scrollTop = scrollTop;
-    setTimeout(() => {
-      jwEnhanceMessageCards('standard');
-      jwUpdateMessageContext('standard');
-    }, 0);
     return result;
   };
   renderMessageConversationList.__jwPremiumMessagesPatched = true;
@@ -34859,7 +34873,8 @@ function jwCaptureDesktopConversationState() {
       draft:input?.value || '',
       selectionStart:input?.selectionStart || 0,
       selectionEnd:input?.selectionEnd || 0,
-      scrollTop:thread.scrollTop
+      scrollTop:thread.scrollTop,
+      atBottom:thread.scrollHeight - thread.clientHeight - thread.scrollTop <= 60
     });
   }
   return { previousId, focused };
@@ -34876,8 +34891,9 @@ function jwRestoreDesktopConversationState(previous) {
   const saved = authorized ? jwDesktopConversationState.get(id) : null;
   const draft = saved?.draft || '';
   if (input.value !== draft) input.value = draft;
-  thread.scrollTop = saved?.scrollTop || 0;
-  if (authorized && previous.focused && previous.previousId === id && !input.disabled) {
+  thread.scrollTop = (!saved || saved.atBottom || thread._sentNow) ? (thread.scrollHeight || 0) : saved.scrollTop;
+  if (authorized && previous.focused && previous.previousId === id && !input.disabled &&
+      (document.activeElement !== input || input.selectionStart !== saved?.selectionStart || input.selectionEnd !== saved?.selectionEnd)) {
     input.focus({ preventScroll:true });
     input.setSelectionRange(saved?.selectionStart || 0, saved?.selectionEnd || 0);
   }

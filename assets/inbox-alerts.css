@@ -53,3 +53,57 @@ body.dark-mode #jw-notification-panel .jw-notification-item.unread{background:#1
   #app-shell .jw-message-search input{font-size:16px}
   #jw-notification-panel.open{left:10px;right:10px;width:auto;top:60px;max-height:calc(100dvh - 155px)}
 }
+
+/* Conversation palette: lagoon for incoming, indigo for sent, red for unread. */
+body {
+  --chat-canvas:linear-gradient(145deg,#e9f8f6,#f1f2ff 80%);
+  --chat-paper:#fff; --chat-ink:#172b45; --chat-label:#11665e;
+  --chat-out:linear-gradient(125deg,#394dba,#6241bf);
+  --chat-unread:#ae1236; --chat-tint:#fff2f4;
+}
+body.dark-mode {
+  --chat-canvas:linear-gradient(145deg,#102936,#181d38);
+  --chat-paper:#203a4b; --chat-ink:#f2f9ff; --chat-label:#86eadb;
+  --chat-unread:#ff9bab; --chat-tint:#392331;
+}
+#app-shell .message-unread-badge:not(.show){display:none!important}
+#app-shell .message-unread-badge.show {
+  background:#ca163f!important;color:white!important;min-width:21px;height:21px;
+  border:0!important;border-radius:99px;font:800 11px/1 'DM Sans',sans-serif;
+  box-shadow:0 2px 7px #be123c30;align-items:center;justify-content:center
+}
+#app-shell .message-conversation-card[data-unread=true],body #jw-chat-unread button {
+  background:var(--chat-tint)!important;border-left:4px solid #ed3456!important
+}
+#app-shell .message-conversation-card[data-unread=true] :is(.message-conversation-preview,.message-conversation-subject),body #jw-chat-unread button {
+  color:var(--chat-unread)!important;font-weight:700
+}
+#app-shell :is(.message-shell,.message-room-shell,.message-conversation-card,.message-bubble,.message-text,.message-meta),.jw-bid-chat {
+  font-family:'DM Sans',system-ui,sans-serif
+}
+#app-shell .message-shell .message-conversation-preview{font-size:13px;line-height:1.5}
+#app-shell .message-shell .message-conversation-subject{font-size:15px;font-weight:750}
+#app-shell :is(#page-messages,#page-message-room,#page-admin-student-messages) :is(.message-thread,.message-room-thread),.jw-bid-chat .bid-chat-history {
+  background:var(--chat-canvas)!important;scroll-behavior:auto;gap:10px;scrollbar-width:thin
+}
+#app-shell :is(#page-messages,#page-message-room,#page-admin-student-messages) .message-bubble {
+  flex:none;align-self:flex-start;width:fit-content;max-width:min(88%,36rem);
+  margin:0 auto 0 0;padding:11px 15px;border-radius:18px 18px 18px 5px;
+  box-shadow:0 3px 10px #1427570d;border:0;animation:none!important
+}
+#app-shell :is(.message-thread,.message-room-thread) .message-bubble:not(.mine) {
+  background:var(--chat-paper)!important;color:var(--chat-ink)!important
+}
+#app-shell :is(#page-messages,#page-message-room,#page-admin-student-messages) .message-bubble.mine,.jw-bid-chat .bid-chat-history article.mine {
+  background:var(--chat-out)!important;color:white!important;align-self:flex-end;
+  margin-left:auto;margin-right:0;border-radius:18px 18px 5px 18px
+}
+#app-shell .message-bubble .message-meta {font-size:11.5px;line-height:1.45;font-weight:600;opacity:1;margin-bottom:4px}
+#app-shell :is(#page-messages,#page-message-room,#page-admin-student-messages) .message-bubble:not(.mine) .message-meta{color:var(--chat-label)!important}
+#app-shell .message-bubble.mine .message-meta{color:#f1efff!important}
+#app-shell :is(.message-thread,.message-room-thread) .message-bubble .message-text{color:inherit!important;font-size:15px;line-height:1.55}
+#app-shell :is(.message-composer,.message-room-composer):focus-within{border-color:#8174ed;box-shadow:0 0 0 3px #7166db24}
+#app-shell :is(.message-composer,.message-room-composer) .btn-primary{background:var(--chat-out)!important;color:white!important}
+@media(max-width:640px){
+  #app-shell #page-message-room .message-bubble{max-width:94%;padding:10px 12px}
+}

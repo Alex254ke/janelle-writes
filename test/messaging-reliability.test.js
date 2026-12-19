@@ -38,7 +38,7 @@ test('message composers have one predictable send shortcut and recover failed dr
   assert.match(html, /jwSetMessageComposerBusy\(input, true\)/);
 });
 
-test('messages and conversations are rendered newest first by sent time', () => {
+test('recent conversations first, chronological messages with stable ties inside chats', () => {
   const newestMatch = html.match(/function messagesNewestFirst\(messages\) \{([\s\S]*?)\n\}/);
   assert.ok(newestMatch, 'newest-first message sorter should exist');
   const newestFirst = new Function('messages', 'messageSentAtValue', `${newestMatch[1]}\n`);
@@ -50,8 +50,35 @@ test('messages and conversations are rendered newest first by sent time', () => 
   ], sentAt);
   assert.deepEqual(sorted.map(message => message.id), ['new', 'middle', 'old']);
   assert.match(html, /const recentDiff = messageSortValue\(b\) - messageSortValue\(a\);/);
-  assert.match(html, /const messages = messagesNewestFirst\(visibleMessagesForCurrentUser\(t\)\)/);
-  assert.match(html, /const visible = messagesNewestFirst\(visibleMessagesForCurrentUser\(t, msgs\)\)/);
+  const oldestFirst = new Function('messages','messageSentAtValue',html.match(/function messagesOldestFirst\(messages\) \{([\s\S]*?)\n\}/)[1]);
+  assert.deepEqual(oldestFirst([...sorted,{...sorted[0],id:'reply'}],sentAt).map(m=>m.id), ['old','middle','new','reply']);
+  assert.match(html, /const messages = messagesOldestFirst\(visibleMessagesForCurrentUser\(t\)\)/);
+  assert.match(html, /const visible = messagesOldestFirst\(visibleMessagesForCurrentUser\(t, msgs\)\)/);
+  assert.match(html, /messagesOldestFirst\(getTaskMessages\(selected\)\)/);
+});
+
+test('live chat keeps existing bubbles and follows replies only at the bottom or on send', () => {
+  const paint = new Function('currentUser', html.slice(html.indexOf('function jwPaintThread('), html.indexOf('function jwChatBubble(')) + '; return jwPaintThread')({email:'test'});
+  const thread = {
+    children:[], clientHeight:200, scrollTop:0,
+    get scrollHeight(){return this.children.length*300},
+    get firstChild(){return this.children[0]},
+    set innerHTML(s){this.children=[{html:s}]},
+    insertAdjacentHTML(_,s){this.children.push({html:s})}
+  };
+  paint(thread,'A',['first']);
+  const first = thread.firstChild;
+  thread.scrollTop = 100;
+  paint(thread,'A',['first','reply']);
+  assert.equal(thread.scrollTop,600);
+  thread.scrollTop = 50;
+  paint(thread,'A',['first','reply','another']);
+  assert.equal(thread.scrollTop,50);
+  paint(thread,'A',['first','reply','another','<div class="message-bubble mine">sent</div>']);
+  assert.equal(thread.scrollTop,1200);
+  assert.equal(thread.firstChild,first);
+  paint(thread,'B',['other task']);
+  assert.equal(thread.firstChild.html,'other task');
 });
 
 test('an open task keeps a durable authorized snapshot instead of showing task not found', () => {
