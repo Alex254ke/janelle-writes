@@ -153,7 +153,7 @@ const jwAlerts = (() => {
     if(other)parts.push(other+' unread notification'+(other===1?'':'s'));
     const single=fresh.length===1&&!chats.length&&jwReadNotifications().find(n=>'event:'+(n.key||n.id)===fresh[0][0]);
     const tone=single?kind(single.type,single.title):fresh.length===1?'message':'missed';
-    if(single && single.type==='assigned'){
+    if(single && (single.type==='assigned'||single.metadata?.bidChat)){
       notify('',tone,{title:single.title,body:single.body,duration:8000,onClick:()=>jwOpenNotification(single.id)});
       return;
     }

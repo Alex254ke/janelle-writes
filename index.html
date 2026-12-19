@@ -14773,6 +14773,8 @@ body.dark-mode .jw-live-indicator {
 <script src="/assets/operations.js?v=2"></script>
 <link rel="stylesheet" href="/assets/inbox-alerts.css">
 <script src="/assets/inbox-alerts.js"></script>
+<link rel="stylesheet" href="/assets/bid-chat.css">
+<script src="/assets/bid-chat.js"></script>
 <script>
 // Session restoration can navigate to an operations page synchronously.
 // Keep shared helpers available to classic scripts before init runs.
@@ -29830,7 +29832,8 @@ function jwBrowserNotify(n) {
     });
     note.onclick = () => {
       window.focus();
-      if (n.taskId) openTaskDetailsPage(n.taskId);
+      if (n.metadata?.bidChat) jwOpenNotification(n.id);
+      else if (n.taskId) openTaskDetailsPage(n.taskId);
     };
   } catch {}
 }
@@ -31901,7 +31904,7 @@ function jwNotifyWriterAssigned(t) {
 }
 
 function jwShowInboxEvent(n) {
-  if (n.type !== 'assigned') return notify('🔔 ' + n.title,null);
+  if (n.type !== 'assigned' && !n.metadata?.bidChat) return notify('🔔 ' + n.title,null);
   notify('',null,{title:n.title,body:n.body,duration:8000,onClick:()=>jwOpenNotification(n.id)});
 }
 
@@ -32219,7 +32222,8 @@ jwOpenNotification = function(id) {
     jwMarkNotificationReadInSupabase(id).catch(() => {});
   }
 
-  if (n.taskId) openTaskDetailsPage(n.taskId);
+  if (n.metadata?.bidChat) jwBidChat.open(n.taskId,n.metadata.writer);
+  else if (n.taskId) openTaskDetailsPage(n.taskId);
   else if (n.page) navigate(n.page);
 
   jwToggleNotifications(false);
@@ -33438,7 +33442,6 @@ renderEmployerBidPanel = function(t) {
   const bids = sortBidsByAdvantage(getTaskBids(t));
   const count = bids.length;
   const assignable = !t.taken_by && String(t.status || '').toLowerCase() === 'pending' && !isCancelledTask(t);
-  const ownerLabel = currentUser?.role === 'student' ? 'student' : 'employer';
   if (!count) {
     if (t.taken_by) return '';
     return `<div class="bid-panel"><div class="bid-panel-title">Writer Requests</div><div class="text-muted" style="font-size:13px;">No writer has requested this order yet.</div></div>`;
@@ -33451,7 +33454,7 @@ renderEmployerBidPanel = function(t) {
       </div>
       ${bidCountBadgeHtml(t)}
     </div>
-    <div class="bid-note">${assignable ? `Review each request and open Profile for ratings and experience. The task remains available until ${esc(ownerLabel)} or an admin assigns it.` : 'Writer requests are preserved for the order record. Open Profile to view ratings and experience.'}</div>
+    <div class="bid-note">${assignable ? (currentUser?.role==='employer' ? 'Message a writer privately to clarify the instructions. Only Assign Task selects a writer.' : 'Review each request and open Profile for ratings and experience.') : 'Writer requests are preserved for the order record. Open Profile to view ratings and experience.'}</div>
     ${bids.map(b => {
       const selected = t.taken_by && sameEmail(t.taken_by, b.writer_email);
       return `<div class="bid-card">
@@ -33465,6 +33468,7 @@ renderEmployerBidPanel = function(t) {
         <div class="bid-message">${esc(b.message || 'No message added.')}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
           <button class="btn btn-outline btn-sm" onclick="openWriterProfileModal('${escJS(b.writer_email)}','${escJS(b.writer_name || '')}')">Profile</button>
+          ${assignable && currentUser?.role==='employer' && sameEmail(t.posted_by,currentUser.email) && (b.status||'pending')==='pending' ? jwBidChat.button(t.id,b.writer_email,'Message') : ''}
           ${assignable ? `<button class="btn btn-primary btn-sm" onclick="assignTaskToBidder('${escJS(t.id)}','${escJS(b.writer_email)}')">Assign Task</button>` : ''}
         </div>
       </div>`;
@@ -35590,6 +35594,7 @@ async function jwEnforceAdminRoute() {
 if (typeof doLogout === 'function' && !doLogout.__jwLiveCoherenceCleanup) {
   const _jwCoherentLogout = doLogout;
   doLogout = async function() {
+    jwBidChat.close();
     jwAlerts.reset(true);
     clearTimeout(jwInboxSyncTimer);
     _notifiedMessageIds.clear();

@@ -1,0 +1,19 @@
+dialog.jw-bid-chat{margin:auto;border:none;border-radius:20px;background:var(--paper,#edf4f2);color:var(--ink);width:min(540px,95vw);max-width:95vw;max-height:94dvh;box-shadow:0 24px 80px #001d284d}
+.jw-bid-chat[open]{display:flex;flex-direction:column;height:min(680px,92dvh)}
+.jw-bid-chat::backdrop{background:#0a2333a8}
+.jw-bid-chat :is(header,footer){display:flex;align-items:center;justify-content:space-between;gap:12px}
+.jw-bid-chat :is(header,form){background:white;padding:16px 20px}
+.jw-bid-chat :is(small,p){font:500 12px/1.5 'DM Sans',sans-serif}
+.jw-bid-chat header small{color:#15776d;font-weight:700;letter-spacing:.06em}
+.jw-bid-chat h2{font-size:22px;overflow-wrap:anywhere}
+.bid-chat-history{overflow:auto;overscroll-behavior:contain;flex:1;padding:16px;min-height:70px}
+.bid-chat-history article{background:white;padding:12px 14px;border-radius:4px 16px 16px;max-width:88%;width:fit-content;margin-bottom:12px;overflow-wrap:anywhere}
+.bid-chat-history article.mine{background:#126960;color:white;margin-left:auto;border-radius:16px 4px 16px 16px}
+.bid-chat-history article div{white-space:pre-wrap;font-size:15px;margin-top:4px}
+.bid-chat-empty{text-align:center;font-size:14px;padding:28px}
+.jw-bid-chat textarea{display:block;width:100%;padding:10px;margin:8px 0 12px;border-radius:10px;border:1px solid #7baba7;font:inherit;font-size:16px;resize:none}
+.jw-bid-chat button:disabled{opacity:.55}
+body.dark-mode .jw-bid-chat{background:#0d1c23;color:#e4f5f5}
+body.dark-mode .jw-bid-chat :is(header,form,textarea,article:not(.mine)){background:#19323e;color:#e4f5f5}
+body.dark-mode .jw-bid-chat header small{color:#69dace}
+@media(max-height:500px){.jw-bid-chat textarea{height:46px}.jw-bid-chat :is(header,form){padding:8px 14px}}
