@@ -131,7 +131,17 @@ dialog.jw-bid-chat :is(header small,form small) { color:var(--st-accent) }
 #app-shell .bid-request-detail-title { font-size:19px!important }
 #app-shell :is(.bid-task-meta,.bid-note,#selected-bid-detail .text-muted,.bid-card-top>div>div:not(.bid-writer-name)) { color:var(--st-muted)!important; line-height:1.6 }
 #app-shell .bid-card { border-radius:19px; padding:16px; background:var(--st-raised)!important; box-shadow:var(--st-lift); border:1px solid var(--st-edge)!important; margin-top:16px }
-#app-shell .studio-initial { width:42px; height:42px; float:left; margin-right:12px }
+#app-shell .studio-initial { width:42px; height:42px; position:absolute; left:0; top:0 }
+#app-shell .bid-card-top>div:first-child { position:relative; min-height:44px; padding-left:54px; flex:1 1 190px; min-width:0 }
+#app-shell .studio-closed { background:var(--st-well); color:var(--st-muted) }
+#app-shell :is(#page-messages,#page-admin-student-messages) .jw-message-filter:not(.active) { background:transparent!important; color:var(--st-muted)!important }
+#app-shell :is(#page-messages,#page-admin-student-messages) .jw-message-filter.active { background:var(--st-raised)!important; color:var(--st-accent)!important }
+#app-shell :is(#page-messages,#page-message-room,#page-admin-student-messages) .empty-state p { color:var(--st-muted)!important }
+@media(max-width:820px){
+  #app-shell #page-message-room .message-room-shell { min-height:0 }
+  #app-shell #page-message-room .message-room-thread { height:clamp(155px,calc(100dvh - 430px),600px) }
+  #app-shell :is(#page-messages,#page-admin-student-messages) :is(.message-sidebar,.message-conversation-list) { min-height:0; height:auto }
+}
 #app-shell :is(.bid-message,.writer-request-message,.writer-request-card .writer-order-facts) { background:var(--st-well)!important; color:var(--st-ink)!important; border-radius:14px; border:0; box-shadow:var(--st-inset) }
 #app-shell :is(.bid-message,.writer-request-card .writer-order-facts) { margin:15px 0; padding:15px; line-height:1.6; overflow-wrap:anywhere }
 #app-shell .writer-request-card .writer-order-facts dd { font-size:14px }

@@ -14797,7 +14797,7 @@ body.dark-mode .jw-live-indicator {
 <link rel="stylesheet" href="/assets/inbox-alerts.css?v=chat3">
 <script src="/assets/inbox-alerts.js"></script>
 <link rel="stylesheet" href="/assets/bid-chat.css">
-<link rel="stylesheet" href="/assets/studio.css?v=1">
+<link rel="stylesheet" href="/assets/studio.css?v=2">
 <script src="/assets/bid-chat.js"></script>
 <script>
 // Session restoration can navigate to an operations page synchronously.
@@ -24959,18 +24959,18 @@ function renderBidRequestsPage() {
   const selected = list.find(t => t.id === _bidRequestsActiveTaskId) || list[0];
   _bidRequestsActiveTaskId = selected.id;
   const previousScroll = wrap.querySelector('.bid-task-list')?.scrollTop || 0;
+  const totalBids = list.reduce((sum,t)=>sum+bidCountForTask(t),0);
 
   wrap.innerHTML = `
     <div class="admin-control-grid" style="margin-bottom:18px;">
-      <div class="admin-control-card"><strong>${list.length}</strong><span>Orders</span></div>
-      <div class="admin-control-card"><strong>${list.reduce((sum,t)=>sum+bidCountForTask(t),0)}</strong><span>Bids</span></div>
+      <div class="admin-control-card"><strong>${list.length}</strong><span>${list.length === 1 ? 'Order' : 'Orders'}</span></div>
+      <div class="admin-control-card"><strong>${totalBids}</strong><span>${totalBids === 1 ? 'Bid' : 'Bids'}</span></div>
       <div class="admin-control-card"><strong>${list.filter(eligible).length}</strong><span>Ready To Assign</span></div>
     </div>
 
     <div class="bid-requests-layout">
       <div class="bid-task-list">
         ${list.map(t => {
-          const count = bidCountForTask(t);
           const pending = pendingBidCountForTask(t);
           const active = t.id === selected.id ? 'active' : '';
           return `<div class="bid-task-card ${active}" role="button" tabindex="0" aria-pressed="${!!active}" data-order="${esc(t.id)}" onclick="selectBidRequestTask(this.dataset.order)">
@@ -24983,7 +24983,7 @@ function renderBidRequestsPage() {
             </div>
             <div class="bid-task-meta">
               ${Number(t.pages || 0)} page${Number(t.pages || 0) === 1 ? '' : 's'} · ${esc(t.style || 'Style')} · ${statusBadgeForTask(t)}
-              <br>${pending} pending request${pending === 1 ? '' : 's'} · ${t.taken_by ? 'Assigned' : 'Unassigned'}
+              <br>${t.taken_by ? 'Assigned' : t.status !== 'pending' || isCancelledTask(t) ? 'Bidding closed' : pending + (pending === 1 ? ' pending request' : ' pending requests')}
             </div>
           </div>`;
         }).join('')}
@@ -32498,7 +32498,7 @@ function renderMessageRoomPage() {
         ${typeof jwMessageMobileContextHtml === 'function' ? jwMessageMobileContextHtml(t) : ''}
         <div class="message-room-thread" id="message-room-thread" role="log"></div>
         <div class="message-room-composer">
-          <textarea id="message-room-input" class="form-textarea" maxlength="5000" placeholder="Write a clear task update... (Enter to send)" aria-label="Message"></textarea>
+          <textarea id="message-room-input" class="form-textarea" maxlength="5000" placeholder="Write a message…" aria-label="Message"></textarea>
           <button class="btn btn-primary" onclick="sendMessageRoomMessage()" aria-label="Send message"><i class="bi bi-send" aria-hidden="true"></i><span>Send</span></button>
         </div>
         <div class="jw-message-safety"><i class="bi bi-shield-lock" aria-hidden="true"></i> This conversation is limited to authorized task participants.</div>
@@ -32748,8 +32748,8 @@ if (typeof renderMessageConversationList === 'function' && !renderMessageConvers
       const messages = visibleMessagesForCurrentUser(t);
       const last = latestMessage(messages);
       const unread = unreadMessagesForTask(t);
-      const preview = last ? `${String(last.sender_email || '').toLowerCase() === String(currentUser.email || '').toLowerCase() ? 'You' : (last.sender_name || conversationOtherName(t))}: ${last.body || ''}` : 'No messages yet. Tap to open this chat room.';
-      const when = last?.at ? new Date(last.at).toLocaleString([], { dateStyle:'medium', timeStyle:'short' }) : 'No messages yet';
+      const preview = last ? `${String(last.sender_email || '').toLowerCase() === String(currentUser.email || '').toLowerCase() ? 'You' : (last.sender_name || conversationOtherName(t))}: ${last.body || ''}` : 'Start a conversation';
+      const when = last?.at ? new Date(last.at).toLocaleString([], { dateStyle:'medium', timeStyle:'short' }) : 'Order chat';
 
       return `<div class="message-conversation-card ${t.id === selectedId ? 'active' : ''}" role="button" tabindex="0" data-message-task-id="${esc(t.id)}" onclick="jwFinalOpenMessageRoom('${escJS(t.id)}')">
         <div class="message-conversation-top">
@@ -33309,19 +33309,20 @@ renderEmployerBidPanel = function(t) {
     <div class="bid-note">${assignable ? (currentUser?.role==='employer' ? 'Message a writer privately to clarify the instructions. Only Assign Task selects a writer.' : 'Review each request and open Profile for ratings and experience.') : 'Writer requests are preserved for the order record. Open Profile to view ratings and experience.'}</div>
     ${bids.map(b => {
       const selected = t.taken_by && sameEmail(t.taken_by, b.writer_email);
+      const pending = (b.status || 'pending') === 'pending';
       return `<div class="bid-card">
         <div class="bid-card-top">
           <div>
             <div class="bid-writer-name"><span class="studio-initial" aria-hidden="true">${esc((b.writer_name || b.writer_email || 'W').trim().slice(0,1).toUpperCase())}</span>${esc(b.writer_name || b.writer_email)}</div>
             <div style="font-size:12px;color:var(--muted);margin-top:4px;">Requested ${b.at ? fmtDate(b.at) : 'recently'}</div>
           </div>
-          <div>${selected ? '<span class="bid-status-pill bid-status-selected">Assigned</span>' : bidStatusHtml(b.status)}</div>
+          <div>${selected ? '<span class="bid-status-pill bid-status-selected">Assigned</span>' : !assignable && pending ? '<span class="bid-status-pill studio-closed">Closed</span>' : bidStatusHtml(b.status)}</div>
         </div>
         <div class="bid-message">${esc(b.message || 'No message added.')}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
           <button class="btn btn-outline btn-sm" onclick="openWriterProfileModal('${escJS(b.writer_email)}','${escJS(b.writer_name || '')}')">Profile</button>
           ${assignable && currentUser?.role==='employer' && sameEmail(t.posted_by,currentUser.email) && (b.status||'pending')==='pending' ? jwBidChat.button(t.id,b.writer_email,'Message') : ''}
-          ${assignable ? `<button class="btn btn-primary btn-sm" onclick="assignTaskToBidder('${escJS(t.id)}','${escJS(b.writer_email)}')">Assign Task</button>` : ''}
+          ${assignable && pending ? `<button class="btn btn-primary btn-sm" onclick="assignTaskToBidder('${escJS(t.id)}','${escJS(b.writer_email)}')">Assign Task</button>` : ''}
         </div>
       </div>`;
     }).join('')}
