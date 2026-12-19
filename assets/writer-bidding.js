@@ -105,12 +105,30 @@ function initializeWriterBidding() {
   const sort = document.createElement('select'); sort.id = 'writer-order-sort'; sort.className = 'filter-select'; sort.setAttribute('aria-label', 'Sort available orders');
   sort.innerHTML = '<option value="deadline">Deadline: soonest</option><option value="newest">Newest first</option>';
   sort.addEventListener('change', () => window.renderAvailableOrders()); availableTools.append(sort);
-  header(available, 'Find an order that fits your skills. Read the brief before sending your request.', 'writer-bids', 'My bids');
+  header(available, 'Compare deadlines and payouts, then open a brief to bid.', 'writer-bids', 'My bids');
+  available.querySelector('.section-title').innerHTML = 'Find <span>work</span>';
   available.querySelector('.section-header').after(availableTools);
   byId('avail-search').placeholder = 'Search by topic or order reference'; byId('avail-search').setAttribute('aria-label', 'Search available orders');
   byId('avail-filter-style').setAttribute('aria-label', 'Filter by citation style'); byId('avail-filter-level').setAttribute('aria-label', 'Filter by academic level');
-  const count = document.createElement('p'); count.className = 'writer-result-count'; count.setAttribute('aria-live','polite'); availableTools.after(count);
-  byId('avail-orders-wrap').classList.add('writer-market-grid');
+  const toolbar = document.createElement('div');
+  toolbar.className = 'market-toolbar';
+  toolbar.innerHTML = `
+    <p class="writer-result-count" aria-live="polite"></p>
+    <button type="button" data-writer-clear-orders hidden>Clear filters</button>
+    <div class="market-layout" role="group" aria-label="Order layout">
+      <button type="button" data-layout="cards" aria-label="Cards" title="Cards" aria-pressed="true"><i class="bi bi-grid-fill" aria-hidden="true"></i></button>
+      <button type="button" data-layout="list" aria-label="Compact list" title="Compact list" aria-pressed="false"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+    </div>`;
+  availableTools.after(toolbar);
+  const count = toolbar.querySelector('.writer-result-count');
+  const results = byId('avail-orders-wrap');
+  results.classList.add('writer-market-grid');
+  toolbar.querySelector('.market-layout').addEventListener('click', event => {
+    const selected = event.target.closest('button[data-layout]');
+    if (!selected) return;
+    results.classList.toggle('market-compact', selected.dataset.layout === 'list');
+    toolbar.querySelectorAll('[data-layout]').forEach(button => button.setAttribute('aria-pressed', String(button === selected)));
+  });
   header(bidsPage, 'Track requests awaiting a decision. Selected orders move to My Tasks.', 'writer-available', 'Find orders');
   const bidTools = document.createElement('div'); bidTools.className = 'writer-bids-tools';
   bidTools.innerHTML = '<div class="writer-bid-filters" role="group" aria-label="Filter your bids"><button type="button" data-writer-bid-filter="all" aria-pressed="true">All</button><button type="button" data-writer-bid-filter="pending" aria-pressed="false">Pending</button><button type="button" data-writer-bid-filter="closed" aria-pressed="false">Closed</button></div><input class="search-input" id="writer-bids-search" type="search" placeholder="Search your requests" aria-label="Search your bids">';
@@ -138,6 +156,7 @@ function initializeWriterBidding() {
     list.sort(sort.value === 'newest' ? (a,b) => (Date.parse(b.created_at || b.order_date) || 0) - (Date.parse(a.created_at || a.order_date) || 0) : (a,b) => due(a) - due(b));
     text(count, `${list.length} ${list.length === 1 ? 'order' : 'orders'}${query || style || level ? ' matching your filters' : ' available'}`);
     const wrap = byId('avail-orders-wrap');
+    toolbar.querySelector('[data-writer-clear-orders]').hidden = !list.length || !(query || style || level);
     if (!list.length) { wrap.innerHTML = empty(all.length ? 'No matching orders' : 'You’re up to date', all.length ? 'Try a different topic, style or academic level.' : 'New orders will appear here when they are available.', all.length ? '<button type="button" class="btn btn-outline" data-writer-clear-orders>Clear filters</button>' : '<button type="button" class="btn btn-outline" data-writer-page="writer-bids">Check my bids</button>'); return; }
     wrap.innerHTML = list.map(t => {
       const own = writerBidForTask(t), attachments = parseInstructionFiles(t.instruction_files).length;
