@@ -18655,6 +18655,7 @@ async function previewSubmittedFile(taskId, index) {
   const t = getTaskById(taskId);
   if (!t || !canCurrentUserSeeTask(t)) { notify('⚠️ You do not have access to this file'); return; }
   const f = parseSubmittedFiles(t.submitted_files)[index];
+  if (jwIsPdfAttachment(f)) return jwPreviewPdf(f);
   try {
     const url = await resolveSubmittedFileUrl(f, 3600);
     const name = esc(f.name || 'Submitted file');
@@ -31417,6 +31418,71 @@ function jwDataUrlToBlob(dataUrl) {
   return new Blob([decodeURIComponent(payload)], { type:mime });
 }
 
+function jwIsPdfAttachment(file) {
+  return /\.pdf$/i.test(String(file?.name || file?.filename || '').trim()) ||
+    /^application\/pdf(?:;|$)/i.test(file?.type || '') || /^data:application\/pdf[;,]/i.test(file?.data_url || '');
+}
+
+async function jwPdfSource(file, mobile) {
+  const url = await jwResolveSubmittedFileUrl(file, 3600, { download:false });
+  const embedded = /^data:/i.test(url);
+  if (!embedded && !/^(https?:|blob:)/i.test(url)) throw new Error('Invalid PDF link.');
+  if (mobile && !embedded) return { url };
+  let blob;
+  if (embedded) {
+    blob = jwDataUrlToBlob(url);
+  } else {
+    const response = await fetch(url, { signal:AbortSignal.timeout(25000) });
+    if (!response.ok) throw new Error('The PDF could not be retrieved. Try opening it again.');
+    blob = await response.blob();
+  }
+  if (!(await blob.slice(0,1024).text()).includes('%PDF-')) throw new Error('This attachment is not a readable PDF.');
+  return { blob:blob.slice(0,blob.size,'application/pdf') };
+}
+
+async function jwPreviewPdf(file) {
+  const tab = window.open('', '_blank');
+  if (!tab) return notify('Please allow pop-ups to preview this PDF.');
+  tab.opener = null;
+  const doc = tab.document;
+  doc.open();
+  doc.write('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>PDF preview</title><style>body{margin:0;background:#132831;color:white;font:15px system-ui;display:flex;flex-direction:column;height:100vh}header{display:flex;align-items:center;gap:14px;padding:14px;flex-wrap:wrap}strong{flex:1;min-width:120px;overflow-wrap:anywhere}a{color:#77e9dc}iframe{border:0;width:100%;flex:1}p{padding:16px}</style><header><strong>Preparing PDF…</strong></header>');
+  doc.close();
+  const title = doc.querySelector('strong');
+  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  try {
+    const source = await jwPromiseTimeout(jwPdfSource(file,mobile),30000,'PDF preview');
+    if (tab.closed) return;
+    if (mobile) {
+      const url = source.url || URL.createObjectURL(source.blob);
+      if (source.blob) setTimeout(()=>URL.revokeObjectURL(url),300000);
+      tab.location.replace(url);
+      return;
+    }
+    // The preview tab owns the URL so closing it releases the PDF.
+    const url = tab.URL.createObjectURL(source.blob);
+    doc.title = title.textContent = file.name || 'Attachment.pdf';
+    const download = doc.createElement('a');
+    download.href = url;
+    download.download = doc.title;
+    download.textContent = 'Download PDF';
+    title.after(download);
+    if (navigator.pdfViewerEnabled === false) {
+      const hint = doc.createElement('p');
+      hint.textContent = 'PDF viewing is disabled in this browser. Download the PDF to open it.';
+      doc.body.append(hint);
+      return;
+    }
+    const frame = doc.createElement('iframe');
+    frame.title = doc.title;
+    frame.src = url;
+    doc.body.append(frame);
+  } catch (error) {
+    if (!tab.closed) title.textContent = 'Preview unavailable. Use Download on the order page or try again.';
+  }
+}
+
 async function jwOpenSubmittedMaterial(taskId, index) {
   const t = typeof getTaskById === 'function' ? getTaskById(taskId) : (tasks || []).find(x => String(x.id) === String(taskId));
   if (!t || !canCurrentUserSeeTask(t)) {
@@ -31425,6 +31491,7 @@ async function jwOpenSubmittedMaterial(taskId, index) {
   }
 
   const f = jwSubmittedFilesForTask(t)[index];
+  if (jwIsPdfAttachment(f)) return jwPreviewPdf(f);
   const previewWindow = window.open('', '_blank');
   if (!previewWindow) {
     notify('Please allow pop-ups for Janelle Writes, then try opening the file again.');
@@ -33803,11 +33870,13 @@ async function jwOpenInstructionMaterial(taskId, index) {
   if (!task || !jwCanAccessInstructionMaterials(task)) return notify('You do not have access to this instruction file.');
   const file = parseInstructionFiles(task.instruction_files)[index];
   if (!file) return notify('Instruction file not found.');
+  if (jwIsPdfAttachment(file)) return jwPreviewPdf(file);
   const preview = window.open('', '_blank');
   if (!preview) return notify('Please allow pop-ups, then try again.');
   preview.document.write('<!doctype html><title>Preparing file</title><body style="font-family:system-ui;padding:40px">Preparing secure preview…</body>');
   try {
-    const url = await resolveSubmittedFileUrl(file, 3600);
+    preview.document.close();
+    const url = await jwPromiseTimeout(jwResolveSubmittedFileUrl(file, 3600, { download:false }),30000,'Preview');
     const name = String(file.name || `instruction-${index + 1}`);
     const ext = name.split('.').pop().toLowerCase();
     if (['doc','docx','ppt','pptx','xls','xlsx'].includes(ext) && /^https?:/i.test(url)) {
