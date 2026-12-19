@@ -153,6 +153,10 @@ const jwAlerts = (() => {
     if(other)parts.push(other+' unread notification'+(other===1?'':'s'));
     const single=fresh.length===1&&!chats.length&&jwReadNotifications().find(n=>'event:'+(n.key||n.id)===fresh[0][0]);
     const tone=single?kind(single.type,single.title):fresh.length===1?'message':'missed';
+    if(single && single.type==='assigned'){
+      notify('',tone,{title:single.title,body:single.body,duration:8000,onClick:()=>jwOpenNotification(single.id)});
+      return;
+    }
     notify('',tone,{
       title:'While you were away',body:parts.join(' · '),duration:7000,onClick:()=>jwToggleNotifications(true)
     });

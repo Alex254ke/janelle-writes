@@ -26,6 +26,15 @@ function fixture(){
   return {app,load,env,messages,events,notes,toasts,sync:(client=app)=>{client.schedule();client.notificationsReady();tick()}};
 }
 const incoming={id:'1',sender_email:'writer@test'};
+test('assignment caught on returning to the tab identifies the order and plays once',()=>{
+  const f=fixture();
+  f.env.document.visibilityState='hidden';
+  f.events.push({key:'assigned:A',type:'assigned',title:'Assigned',body:'A — Essay'});
+  f.sync();
+  assert.equal(f.toasts.length,0);
+  f.env.document.visibilityState='visible';f.sync();f.sync();
+  assert.deepEqual(f.toasts.map(t=>[t.tone,t.body]),[['assigned','A — Essay']]);
+});
 test('catch-up excludes own, read and private messages and does not repeat on reload',()=>{
   const f=fixture();
   f.messages.push(incoming,{...incoming,id:'2',read_by:['USER@test']},{id:'3',sender_email:'user@test'},{...incoming,id:'4',private:true});

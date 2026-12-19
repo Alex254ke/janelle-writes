@@ -18960,6 +18960,7 @@ async function empPostTask() {
     setLoading(false);
     upsertLocalTask(saved);
     tasks = dedupeTasks(tasks);
+    if (preferredWriter && saved.taken_by) jwNotifyWriterAssigned(saved);
     empClearForm();
     updateBadges();
     notify(preferredWriter ? ('✦ Task ' + saved.id + ' assigned to ' + preferredWriter.name + '!') : ('✦ Task ' + saved.id + ' posted successfully!'), 'order');
@@ -25414,9 +25415,11 @@ async function assignTaskToBidder(taskId, writerEmail) {
       });
 
       if (!error && data) {
-        Object.assign(t, data);
+        const assigned = Array.isArray(data) ? data[0] : data;
+        Object.assign(t, assigned);
+        jwNotifyWriterAssigned(t);
         setLoading(false);
-        notify('✓ Task assigned to ' + (data.taken_by_name || writerEmail));
+        notify('✓ Task assigned to ' + (assigned?.taken_by_name || writerEmail));
         empViewTask(t.id);
         renderEmpTasks?.();
         renderBidRequestsPage?.();
@@ -25452,6 +25455,7 @@ async function assignTaskToBidder(taskId, writerEmail) {
 
     await dbUpdateTask(t.id, updates);
     Object.assign(t, updates);
+    jwNotifyWriterAssigned(t);
     setLoading(false);
     notify('✓ Task assigned to ' + (bid.writer_name || bid.writer_email));
     empViewTask(t.id);
@@ -30199,7 +30203,6 @@ if (typeof launchApp === 'function' && !launchApp.__jwNotifyPatched) {
       jwEnsureNotificationButton();
       jwMaybeAskNotificationPermission();
       jwScanTaskNotifications({ sound: false });
-      jwStartNotificationRealtime();
     }, 850);
     return result;
   };
@@ -30239,7 +30242,6 @@ setTimeout(() => {
     jwMoveWriterRevisionsTab();
     jwEnsureNotificationButton();
     jwScanTaskNotifications({ sound: false });
-    jwStartNotificationRealtime();
   } catch {}
 }, 1200);
 
@@ -30381,7 +30383,14 @@ async function jwCreateNotificationInSupabase(n) {
 }
 
 async function jwMarkNotificationReadInSupabase(id) {
-  if (!id || String(id).startsWith('local-') || typeof _sb === 'undefined') return;
+  if (!id || typeof _sb === 'undefined') return;
+  if (String(id).startsWith('local-writer-assigned:')) {
+    const key = id.slice('local-'.length);
+    await _sb.from('jw_notifications').update({read_at:new Date().toISOString()})
+      .eq('user_email',jwUserKey()).eq('event_key',key);
+    return;
+  }
+  if (String(id).startsWith('local-')) return;
   const { error } = await _sb
     .from('jw_notifications')
     .update({ read_at: new Date().toISOString() })
@@ -30588,11 +30597,13 @@ function jwStartNotificationsTableRealtime() {
             if(!normalized)return;
             const known=jwReadNotifications().some(n=>n.id===normalized.id || (normalized.key && n.key===normalized.key));
             _jwNotificationRows = jwMergeNotificationRows([normalized], jwReadNotifications());
+            if (known && normalized.type === 'assigned' && row.read_at == null &&
+                jwIsNotificationKnownRead(normalized)) jwMarkNotificationReadInSupabase(normalized.id).catch(()=>{});
             if (payload.eventType === 'INSERT' && normalized.unread && !known) {
               if(document.visibilityState!=='hidden'){
                 jwAlerts.liveEvent(normalized);
                 jwPlayNotificationSound(normalized.type,normalized.title);
-                try { notify('🔔 ' + normalized.title,null); } catch {}
+                try { jwShowInboxEvent(normalized); } catch {}
               }
               jwBrowserNotify(normalized);
             }
@@ -31871,21 +31882,44 @@ function jwNotifyOwnerTaskSubmitted(t) {
 }
 
 // Create a proper writer notification when assigned.
+function jwAssignmentNotice(t) {
+  const recipient = String(t?.taken_by || '').trim().toLowerCase();
+  if (!recipient || !t.id || t.duplicate_of || ['completed','cancelled'].includes(t.status)) return null;
+  const stamp = t.ratings?.__assigned_from_bid_at || 'direct';
+  return {
+    user_email:recipient, taskId:t.id, type:'assigned', title:'Task assigned to you',
+    key:`writer-assigned:${t.id}:${recipient}:${stamp}`,
+    body:`${t.id} — ${t.subject || 'Task'}. Open My Tasks to review the instructions.`,
+    metadata:{audience:'writer'}
+  };
+}
+
 function jwNotifyWriterAssigned(t) {
-  if (!t?.taken_by) return;
-  const subject = t.subject || 'Task';
-  jwCreatePersistentNotificationForRecipient({
-    userEmail: t.taken_by,
-    type: 'assigned',
-    title: 'Task assigned to you',
-    body: `${t.id} — ${subject} has been assigned to you. It is now available in My Tasks.`,
-    taskId: t.id,
-    key: `writer-assigned:${t.id}:${t.taken_by}:${t.updated_at || t.created_at || ''}`,
-    metadata: {
-      audience: 'writer',
-      role_message: 'Task assigned to writer'
-    }
-  });
+  const notice = jwAssignmentNotice(t);
+  if (!notice || !currentUser || (!isJwAdmin() && !sameEmail(t.posted_by,currentUser.email))) return;
+  return jwCreateNotificationInSupabase(notice).catch(error=>console.warn('Assignment notification delayed:',error));
+}
+
+function jwShowInboxEvent(n) {
+  if (n.type !== 'assigned') return notify('🔔 ' + n.title,null);
+  notify('',null,{title:n.title,body:n.body,duration:8000,onClick:()=>jwOpenNotification(n.id)});
+}
+
+function jwReceiveAssignment(row,previous,eventType) {
+  if (currentUser?.role !== 'writer' || !sameEmail(row?.taken_by,currentUser.email)) return;
+  if (eventType !== 'INSERT' && (eventType !== 'UPDATE' || sameEmail(previous?.taken_by,currentUser.email))) return;
+  const notice = jwAssignmentNotice(row);
+  if (!notice || jwIsNotificationKnownRead(notice) || jwReadNotifications().some(n=>n.key===notice.key)) return;
+  const local = {...notice,id:'local-'+notice.key,at:new Date().toISOString(),unread:true};
+  _jwNotificationRows = jwMergeNotificationRows([local],jwReadNotifications());
+  jwWriteNotifications(_jwNotificationRows);
+  jwRenderNotifications();
+  if (document.visibilityState !== 'hidden') {
+    jwAlerts.liveEvent(local);
+    jwPlayNotificationSound('assigned',local.title);
+    jwShowInboxEvent(local);
+  }
+  jwBrowserNotify(local);
 }
 
 // Patch assignment flow to refresh writer workflow and notify writer.
@@ -31895,7 +31929,6 @@ if (typeof assignTaskToBidder === 'function' && !assignTaskToBidder.__jwWriterWo
     const result = await __jwOriginalAssignTaskToBidderWorkflow.apply(this, arguments);
     const t = typeof getTaskById === 'function' ? getTaskById(taskId) : null;
     if (t?.taken_by) {
-      jwNotifyWriterAssigned(t);
       try { renderWriterBidsPage?.(); } catch {}
       try { renderWriterTasks?.(); } catch {}
       try { updateBadges?.(); } catch {}
@@ -35408,8 +35441,10 @@ subscribeRealtime = function() {
   if (!currentUser) return;
 
   const channelName = `jw-live-${String(currentUser.email || '').toLowerCase().replace(/[^a-z0-9]/g, '-').slice(0, 40)}-${Date.now()}`;
+  const subscriber = jwTaskLoadUserKey();
   _realtimeSub = _sb.channel(channelName)
     .on('postgres_changes', { event:'*', schema:'public', table:'jw_tasks' }, payload => {
+      if (!currentUser || subscriber !== jwTaskLoadUserKey()) return;
       const row = payload.new || {};
       const old = payload.old || {};
       const previous = tasks.find(task => String(task.id) === String(row.id || old.id));
@@ -35430,7 +35465,8 @@ subscribeRealtime = function() {
           if(document.getElementById('page-'+page)?.classList.contains('active')) jwOperations(page);
         }
       }
-      if (payload.eventType === 'INSERT' && currentUser.role === 'writer' && row.status === 'pending' && !sameEmail(row.posted_by, currentUser.email)) {
+      jwReceiveAssignment(row,previous,payload.eventType);
+      if (payload.eventType === 'INSERT' && currentUser.role === 'writer' && !row.taken_by && row.status === 'pending' && !sameEmail(row.posted_by, currentUser.email)) {
         notify(`New work posted: ${row.id}`, 'order');
       }
       if (payload.eventType === 'UPDATE' && previous) {

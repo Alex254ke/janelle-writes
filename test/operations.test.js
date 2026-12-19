@@ -58,10 +58,19 @@ test('mail uses queued address, ignores request recipient and sends once',async 
   process.env.RESEND_API_KEY='mock';
   const event={id:crypto.randomUUID(),created_at:new Date().toISOString(),attempts:0,kind:'assigned',recipient:'writer@example.org',task_id:'A'};
   const task={id:'A',taken_by:event.recipient,subject:'Essay',pages:2,status:'assigned',posted_by:'client@example.org'};
-  let sent=0;
+  let sent=0, inbox=0;
   t.mock.method(globalThis,'fetch',async(url,opts)=>{
     if(url.includes('jw_tasks'))return Response.json([task]);
     if(url.includes('jw_users'))return Response.json([{role:'writer'}]);
+    if(url.includes('jw_notifications')){
+      const row=JSON.parse(opts.body);
+      assert.equal(row.user_email,event.recipient);
+      assert.equal(row.event_key,'writer-assigned:A:writer@example.org:direct');
+      assert.equal(row.task_id,task.id);
+      assert.equal(row.type,'assigned');
+      inbox++;
+      return new Response(null,{status:201});
+    }
     if(url.includes('resend.com')){
       assert.equal(opts.headers['Idempotency-Key'],event.id);
       assert.deepEqual(JSON.parse(opts.body).to,[event.recipient]);sent++;return Response.json({id:'123'});
@@ -71,6 +80,7 @@ test('mail uses queued address, ignores request recipient and sends once',async 
   });
   const run=()=>email.fetch(new Request('https://example.com',{method:'POST',body:JSON.stringify({id:event.id,to:'other@example.org'})}));
   assert.equal((await run()).status,200);assert.equal((await run()).status,409);assert.equal(sent,1);
+  assert.equal(inbox,1);
   assert.match(notice({...event,kind:'submitted'},task).text,/#task=A/);
 });
 test('order updates have a single first-party link, readable fallback and escaped fields',()=>{

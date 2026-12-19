@@ -49,13 +49,27 @@ export default {async fetch(req){
     const path='jw_mail_events?id='+eq(id);
     const [event]=await rest(path+'&sent_at=is.null&attempts=lt.5&next_attempt=lte.now()');
     if(!event || Date.now()-Date.parse(event.created_at)>23*3600000) return json(409,{});
-    if(!process.env.RESEND_API_KEY) return json(503,{});
-    const [t]=await rest('jw_tasks?select=id,subject,pages,deadline,status,posted_by,taken_by,duplicate_of&id='+eq(event.task_id));
+    const [t]=await rest('jw_tasks?select=id,subject,pages,deadline,status,posted_by,taken_by,duplicate_of,assignment_stamp:ratings->>__assigned_from_bid_at&id='+eq(event.task_id));
     const [u]=await rest('jw_users?select=role,email&auth_id=not.is.null&email='+eq(event.recipient));
     const assigned=event.kind==='assigned';
     if(!u||!t||t.duplicate_of||['completed','cancelled'].includes(t.status)||
       !(assigned?u.role==='writer':['employer','student'].includes(u.role)&&t.status==='submitted')||
       (assigned?t.taken_by:t.posted_by)?.toLowerCase()!==event.recipient) return json(409,{});
+    // Persist independently of email delivery and the employer's browser.
+    // The recipient/event unique index also covers the authenticated client RPC.
+    if (assigned) {
+      try {
+        await rest('jw_notifications',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({
+          user_email:event.recipient,actor_email:t.posted_by.toLowerCase(),task_id:t.id,type:'assigned',
+          title:'Task assigned to you',body:t.id+' — '+clean(t.subject)+'. Open My Tasks to review the instructions.',
+          event_key:'writer-assigned:'+t.id+':'+event.recipient+':'+(t.assignment_stamp||'direct'),
+          metadata:{audience:'writer'},created_at:event.created_at
+        })});
+      } catch (err) {
+        if (err.message!=='Database request failed: 409') console.warn('Assignment inbox delivery failed:',err.message);
+      }
+    }
+    if(!process.env.RESEND_API_KEY) return json(503,{});
     const claimed=await rest(path+'&attempts=eq.'+event.attempts+'&sent_at=is.null',{method:'PATCH',
       headers:{Prefer:'return=representation'},body:JSON.stringify({attempts:event.attempts+1,next_attempt:new Date(Date.now()+60000).toISOString()})});
     if(!claimed.length) return json(409,{});
