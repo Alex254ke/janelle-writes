@@ -14,6 +14,14 @@ export function notice(event,t){
   // Never turn a customer-provided topic into a link in a transactional email.
   const topic=clean(t.subject).replace(/\S*(?:https?:|www\.|@|\.[a-z]{2,}\b)\S*/gi,'[see order]');
   const rows=[['Order',id],['Subject',topic],['Pages',clean(t.pages)],['Deadline',clean(t.deadline).replace(/(\d)T(\d)/,'$1 $2')]];
+  // The database creates this event in the order transaction, before delivery retries.
+  if (Number.isFinite(Date.parse(event.created_at))) {
+    const time = new Intl.DateTimeFormat('en-GB', {
+      timeZone:'Africa/Nairobi', day:'2-digit', month:'short', year:'numeric',
+      hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'
+    }).format(new Date(event.created_at));
+    rows.splice(1,0,[assigned?'Assigned at':'Submitted at',time+' EAT (UTC+3)']);
+  }
   const summary=rows.map(([key,value])=>`<tr><td style="padding:8px 10px;color:#42616a;vertical-align:top;font-size:14px">${key}</td><td style="padding:8px 10px;font-weight:bold;overflow-wrap:anywhere;word-break:break-word;color:#16343e">${escape(value)}</td></tr>`).join('');
   return {
     from:'Janelle Writes <orders@mail.janellewrites.it.com>',

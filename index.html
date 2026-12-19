@@ -16768,9 +16768,7 @@ function handleBackButtonAction(event) {
     navigate(target, { skipHistory:true, fromBackButton:true });
     _suppressHistoryPush = false;
     setAppHistory(target, 'push');
-    setTimeout(() => {
-      try { window.scrollTo({ top:Number(saved?.scrollY || 0), behavior:'auto' }); } catch {}
-    }, 80);
+    jwPositionPage(target,saved);
     return;
   }
 
@@ -16795,24 +16793,13 @@ function handleBackButtonAction(event) {
 window.addEventListener('popstate', handleBackButtonAction);
 
 let _dashboardDataRefreshRunning = false;
-function refreshDashboardDataInBackground(options = {}) {
-  if (_dashboardDataRefreshRunning) return;
-  _dashboardDataRefreshRunning = true;
-  refreshTasks().then(() => {
-    updateBadges();
-    const page = _currentPage || getHomePage();
-    if (document.getElementById('page-' + page)?.classList.contains('active')) {
-      navigate(page, { skipHistory: true });
-    }
-  }).catch(err => {
-    console.warn('Dashboard data load failed:', err);
-    tasks = Array.isArray(tasks) ? tasks : [];
-    if (options.notifyOnFailure) {
-      notify('⚠️ Signed in, but some dashboard data could not load. Check RLS policies if this continues.');
-    }
-  }).finally(() => {
-    _dashboardDataRefreshRunning = false;
-  });
+function refreshDashboardDataInBackground() {
+  // Join the profile/task launch request rather than rendering a second,
+  // independently timed copy of the dashboard.
+  const owner = currentUser?.email;
+  return Promise.resolve().then(() => {
+    if (owner && currentUser?.email === owner) return jwLoadWorkspaceInBackground('login');
+  }).catch(err => console.warn('Workspace initialization failed:',err));
 }
 
 function launchApp(options = {}) {
@@ -17383,7 +17370,43 @@ const pageTitles = {
   'admin-all-orders': 'All Platform Orders',
 };
 
+function jwListAnchor(page,id) {
+  if (!page || !id) return null;
+  return [...page.querySelectorAll('[data-task-id],[data-order-id],[data-message-task-id]')].find(el =>
+    (el.dataset.taskId || el.dataset.orderId || el.dataset.messageTaskId) === id && el.getClientRects().length);
+}
+
+function jwListScrollers(page) {
+  return page ? [...page.querySelectorAll('.table-wrap,.table-responsive,.message-conversation-list,.message-thread,.message-room-thread,.orders-list')] : [];
+}
+
+function jwPositionPage(name,saved) {
+  const page = document.getElementById('page-'+name);
+  if (!page) return;
+  const token = window.__jwPositionToken = {};
+  const apply = () => {
+    if (token !== window.__jwPositionToken || !page.classList.contains('active')) return;
+    jwListScrollers(page).forEach((el,i) => { el.scrollTop = saved?.offsets?.[i] || 0; });
+    let top = saved?.scrollY || 0;
+    const anchor = jwListAnchor(page,saved?.taskId);
+    if (anchor && Number.isFinite(saved.anchorTop)) top = window.scrollY + anchor.getBoundingClientRect().top - saved.anchorTop;
+    window.scrollTo({top:Math.max(0,top),left:0,behavior:'instant'});
+  };
+  requestAnimationFrame(apply);
+  if (saved) {
+    const cancel = () => { if (window.__jwPositionToken === token) window.__jwPositionToken = null; };
+    const inputs = ['wheel','pointerdown','touchstart','keydown'];
+    inputs.forEach(type=>window.addEventListener(type,cancel,{passive:true}));
+    setTimeout(apply,120);
+    setTimeout(()=>{
+      apply();
+      inputs.forEach(type=>window.removeEventListener(type,cancel));
+    },450);
+  }
+}
+
 function navigate(page, options = {}) {
+  if (_currentPage !== page || !options.skipHistory) jwPositionPage(page);
   _currentPage = page;
   if (page !== getHomePage()) resetBackLogoutWarning();
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -18571,7 +18594,8 @@ async function downloadInstructionFile(taskId, index) {
   const t = getTaskById(taskId);
   if (!t) { notify('⚠️ Order not found'); return; }
   if (!jwCanAccessInstructionMaterials(t)) { notify('⚠️ You do not have access to this file'); return; }
-  const f = parseInstructionFiles(t.instruction_files)[index];
+  const f = parseInstructionFiles(t.instruction_files)[index] || await jwRecoverMaterial(taskId,index,'instruction');
+  if (!f) return notify('This instruction attachment is unavailable. Please reopen the order.');
   try {
     const url = await resolveSubmittedFileUrl(f, 3600);
     const name = f.name || `instruction-file-${index+1}`;
@@ -20815,44 +20839,42 @@ function realtimeNotificationIsAllowed(value) {
   return value === 'allowed' || value === 'granted';
 }
 
+function jwSaveNotificationChoice(choice) {
+  try { localStorage.setItem(realtimeNotificationKey(),choice); } catch {}
+}
 function showRealtimeNotificationPromptIfNeeded() {
-  if (!currentUser || !('Notification' in window)) return;
-  const key = realtimeNotificationKey();
-  const saved = localStorage.getItem(key);
-  if (realtimeNotificationIsAllowed(saved)) return;
-  if (Notification.permission === 'granted') { localStorage.setItem(key, 'allowed'); return; }
-  if (Notification.permission === 'denied') { localStorage.setItem(key, 'blocked'); return; }
-  if (saved === 'dismissed') return;
+  if (!currentUser || !window.isSecureContext || typeof window.Notification?.requestPermission !== 'function' ||
+      window.Notification.permission !== 'default' || window.self !== window.top) return;
+  try { if (localStorage.getItem(realtimeNotificationKey()) === 'dismissed') return; } catch {}
   document.getElementById('modal-notification-permission')?.classList.add('open');
 }
-
 async function allowRealtimeNotifications() {
-  if (!('Notification' in window)) {
-    closeModal('modal-notification-permission');
-    notify('⚠️ This browser does not support notifications.');
-    return;
-  }
+  const modal = document.getElementById('modal-notification-permission');
+  const browser = window.Notification;
+  if (modal?.dataset.pending) return;
+  if (modal) modal.dataset.pending = '1';
+  let permission = browser?.permission;
   try {
-    localStorage.setItem(realtimeNotificationKey(), 'allowed');
-    const permission = await Notification.requestPermission();
-    closeModal('modal-notification-permission');
-    if (permission === 'granted') {
-      notify('🔔 Realtime notifications enabled on this device.');
-      sendRealtimeNotification('Janelle Writes notifications are on', 'You will get updates for orders, messages, and important activity while this site is open.');
-    } else if (permission === 'denied') {
-      localStorage.setItem(realtimeNotificationKey(), 'blocked');
-      notify('Notifications are blocked in this browser. You can enable them later from browser settings.');
-    } else {
-      notify('Notification preference saved for this browser.');
+    if (permission === 'default' && window.isSecureContext && window.self === window.top &&
+        typeof browser.requestPermission === 'function') {
+      // Call synchronously from the Allow click, including callback-only browsers.
+      permission = await new Promise((resolve,reject) => {
+        const request = browser.requestPermission(resolve);
+        request?.then?.(resolve,reject);
+      });
     }
-  } catch (err) {
-    closeModal('modal-notification-permission');
-    notify('⚠️ Notification permission could not be requested.');
+  } catch { permission = browser?.permission; }
+  finally {
+    modal?.classList.remove('open');
+    if (modal) delete modal.dataset.pending;
   }
+  jwSaveNotificationChoice(permission === 'granted' ? 'allowed' : permission === 'denied' ? 'blocked' : 'dismissed');
+  if (permission === 'granted') notify('Browser notifications enabled on this device.');
+  else if (permission === 'denied') notify('Browser notifications are blocked. You can enable them in site settings. In-app updates are still on.');
+  else notify('In-app notifications are on. For browser alerts, allow notifications in site settings.');
 }
-
 function dismissRealtimeNotificationPrompt() {
-  localStorage.setItem(realtimeNotificationKey(), 'dismissed');
+  jwSaveNotificationChoice('dismissed');
   closeModal('modal-notification-permission');
 }
 
@@ -23411,15 +23433,6 @@ function jwRoleNeedsBrowserNotifications() {
 function jwPromptNotificationsForStudentOrAdmin() {
   if (!jwRoleNeedsBrowserNotifications() || !('Notification' in window)) return;
   if (Notification.permission === 'granted' || Notification.permission === 'denied') return;
-
-  // If the user dismissed the old prompt before this feature, show it once again for student/admin accounts.
-  const resetKey = 'jw_role_notification_prompt_reset_' + String(currentUser.email || '').toLowerCase();
-  if (!localStorage.getItem(resetKey)) {
-    localStorage.setItem(resetKey, '1');
-    if (localStorage.getItem(realtimeNotificationKey()) === 'dismissed') {
-      localStorage.removeItem(realtimeNotificationKey());
-    }
-  }
 
   setTimeout(() => showRealtimeNotificationPromptIfNeeded(), 350);
 }
@@ -30124,12 +30137,8 @@ function jwTimeAgo(iso) {
 function jwPlayNotificationSound(type,title){playSound(jwAlerts.kind(type,title));}
 
 function jwMaybeAskNotificationPermission() {
-  try {
-    if (!('Notification' in window)) return;
-    if (Notification.permission === 'default') {
-      Notification.requestPermission().catch(() => {});
-    }
-  } catch {}
+  // Only the explicit Allow button may request browser access.
+  showRealtimeNotificationPromptIfNeeded();
 }
 
 function jwBrowserNotify(n) {
@@ -31356,7 +31365,8 @@ async function jwDownloadSubmittedMaterial(taskId, index) {
   }
 
   const files = jwSubmittedFilesForTask(t);
-  const f = files[index];
+  const f = files[index] || await jwRecoverMaterial(taskId,index,'submission');
+  if (!f) return notify('This submission is unavailable. Please reopen the order.');
 
   try {
     const url = await jwResolveSubmittedFileUrl(f, 3600, { download:true });
@@ -31440,8 +31450,8 @@ async function jwPdfSource(file, nativePreview) {
   return { blob:blob.slice(0,blob.size,'application/pdf') };
 }
 
-async function jwPreviewPdf(file) {
-  const tab = window.open('', '_blank');
+async function jwPreviewPdf(file, reservedTab) {
+  const tab = reservedTab || window.open('', '_blank');
   if (!tab) return notify('Please allow pop-ups to preview this PDF.');
   tab.opener = null;
   const doc = tab.document;
@@ -31485,14 +31495,16 @@ async function jwOpenSubmittedMaterial(taskId, index) {
     return;
   }
 
-  const f = jwSubmittedFilesForTask(t)[index];
-  if (jwIsPdfAttachment(f)) return jwPreviewPdf(f);
+  let f = jwSubmittedFilesForTask(t)[index];
   const previewWindow = window.open('', '_blank');
   if (!previewWindow) {
     notify('Please allow pop-ups for Janelle Writes, then try opening the file again.');
     return;
   }
 
+  if (!f) f = await jwRecoverMaterial(taskId,index,'submission',previewWindow);
+  if (!f || previewWindow.closed) return;
+  if (jwIsPdfAttachment(f)) return jwPreviewPdf(f,previewWindow);
   const name = jwFileDisplayName(f, index);
   const safeName = esc(name);
   const type = String(f?.type || '').toLowerCase();
@@ -31661,7 +31673,9 @@ function jwEnsureSubmittedMaterialsInTaskPage(taskId = '') {
     const page = document.getElementById('page-task-details');
     if (!page || !page.classList.contains('active')) return;
 
-    const id = taskId || (typeof _activeTaskDetailId !== 'undefined' ? _activeTaskDetailId : '');
+    const id = jwActiveTaskDetailId();
+    if (!id || (taskId && String(taskId) !== id)) return;
+    if (document.getElementById('task-details-wrap')?.dataset.orderScope !== jwOrderScope(id)) return;
     const current = typeof getTaskById === 'function' ? getTaskById(id) : (tasks || []).find(x => String(x.id) === String(id));
     const remembered = window.__jwTaskDetailMemory instanceof Map
       ? window.__jwTaskDetailMemory.get(String(id).trim().toLowerCase())
@@ -31669,7 +31683,7 @@ function jwEnsureSubmittedMaterialsInTaskPage(taskId = '') {
     const t = typeof jwMergeTaskDetailRecord === 'function'
       ? jwMergeTaskDetailRecord(remembered, current)
       : (current || remembered);
-    if (!t) return;
+    if (!t || String(t.id) !== id || !canCurrentUserSeeTask(t)) return;
     if (window.__jwTaskDetailMemory instanceof Map && id) {
       window.__jwTaskDetailMemory.set(String(id).trim().toLowerCase(), t);
     }
@@ -31707,14 +31721,26 @@ function jwEnsureSubmittedMaterialsInTaskPage(taskId = '') {
   }
 }
 
+function jwOrderScope(id) {
+  return JSON.stringify([jwTaskLoadUserKey(),String(id)]);
+}
+
 // Patch the full task detail renderer. This works even if older task-detail HTML is still in place.
 if (typeof renderTaskDetailsPage === 'function' && !renderTaskDetailsPage.__jwSubmittedMaterialsViewPatched) {
   const __jwOriginalRenderTaskDetailsPageForSubmissions = renderTaskDetailsPage;
 
   renderTaskDetailsPage = function() {
-    const previousSubmission = document.querySelector('#task-details-wrap #jw-task-submissions-section')?.outerHTML || '';
-    const previousReview = document.querySelector('#task-details-wrap .jw-submission-review-mounted')?.outerHTML || '';
+    const id = jwActiveTaskDetailId();
+    const wrap = document.getElementById('task-details-wrap');
+    const scope = jwOrderScope(id);
+    const current = getTaskById(id);
+    const retain = id && wrap?.dataset.orderScope === scope && current &&
+      canCurrentUserSeeTask(current) && current._jwSummaryOnly !== false;
+    const previousSubmission = retain && wrap.querySelector('#jw-task-submissions-section')?.outerHTML;
+    const previousReview = retain && current.status === 'submitted' && wrap.querySelector('.jw-submission-review-mounted')?.outerHTML;
     const result = __jwOriginalRenderTaskDetailsPageForSubmissions.apply(this, arguments);
+    if (!wrap || scope !== jwOrderScope(jwActiveTaskDetailId())) return result;
+    wrap.dataset.orderScope = scope;
     // The canonical task renderer rebuilds the detail body. Preserve the last
     // verified submission synchronously if a background summary arrives before
     // the full row, so there is never a visible gap or lost download control.
@@ -31734,8 +31760,7 @@ if (typeof renderTaskDetailsPage === 'function' && !renderTaskDetailsPage.__jwSu
         else body.insertAdjacentHTML('beforeend', previousReview);
       }
     }
-    setTimeout(() => jwEnsureSubmittedMaterialsInTaskPage(), 20);
-    setTimeout(() => jwEnsureSubmittedMaterialsInTaskPage(), 250);
+    jwEnsureSubmittedMaterialsInTaskPage(id);
     return result;
   };
 
@@ -33860,14 +33885,33 @@ function jwCanAccessInstructionMaterials(task) {
     && !task.taken_by;
 }
 
+async function jwRecoverMaterial(taskId,index,kind,tab) {
+  const owner = jwTaskLoadUserKey();
+  const active = jwActiveTaskDetailId();
+  if (tab) tab.document.body.textContent = 'Loading the attachment…';
+  try {
+    const row = await jwPromiseTimeout(jwEnsureFullTaskLoaded(taskId,true),20000,'Order files');
+    if (owner === jwTaskLoadUserKey() && row && String(row.id) === String(taskId) &&
+        active === jwActiveTaskDetailId() && (!jwTaskDetailIsOpen() || active === String(taskId))) {
+      const file = kind === 'instruction'
+        ? jwCanAccessInstructionMaterials(row) && parseInstructionFiles(row.instruction_files)[index]
+        : canCurrentUserSeeTask(row) && jwSubmittedFilesForTask(row)[index];
+      if (file) return file;
+    }
+  } catch (error) { console.warn('Order file refresh failed:',error); }
+  if (tab && !tab.closed) tab.document.body.textContent = 'Attachment unavailable. Reopen this order and try again.';
+  return null;
+}
+
 async function jwOpenInstructionMaterial(taskId, index) {
   const task = getTaskById(taskId);
   if (!task || !jwCanAccessInstructionMaterials(task)) return notify('You do not have access to this instruction file.');
-  const file = parseInstructionFiles(task.instruction_files)[index];
-  if (!file) return notify('Instruction file not found.');
-  if (jwIsPdfAttachment(file)) return jwPreviewPdf(file);
+  let file = parseInstructionFiles(task.instruction_files)[index];
   const preview = window.open('', '_blank');
   if (!preview) return notify('Please allow pop-ups, then try again.');
+  if (!file) file = await jwRecoverMaterial(taskId,index,'instruction',preview);
+  if (!file || preview.closed) return;
+  if (jwIsPdfAttachment(file)) return jwPreviewPdf(file,preview);
   preview.document.write('<!doctype html><title>Preparing file</title><body style="font-family:system-ui;padding:40px">Preparing secure preview…</body>');
   try {
     preview.document.close();
@@ -33916,6 +33960,7 @@ let _jwTaskSummaryCache = { key:'', at:0, rows:[] };
 const _jwFullTaskLoads = new Map();
 let _jwActiveTaskSnapshot = null;
 let _jwActiveTaskRevalidation = null;
+let _jwActiveTaskRevalidatedId = '';
 let _jwActiveTaskRevalidatedAt = 0;
 
 function jwTaskLoadUserKey() {
@@ -33956,11 +34001,12 @@ function jwTaskSnapshotForStorage(task) {
   if (!task) return null;
   const compactFiles = value => (Array.isArray(value) ? value : []).map(file => {
     if (!file || typeof file !== 'object') return file;
-    const { data, base64, content, ...metadata } = file;
+    const { data, base64, content, data_url, dataUrl, dataURL, ...metadata } = file;
     return metadata;
   });
   return {
     ...task,
+    _jwSummaryOnly:true,
     instruction_files:compactFiles(task.instruction_files),
     submitted_files:compactFiles(task.submitted_files)
   };
@@ -33972,7 +34018,8 @@ window.jwReadDurableTaskSnapshot = function(taskId) {
   try {
     const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
     if (!saved?.task || Date.now() - Number(saved.savedAt || 0) > 12 * 60 * 60 * 1000) return null;
-    return jwCanKeepActiveTaskSnapshot(saved.task) ? saved.task : null;
+    if (String(saved.task.id) !== String(taskId)) return null;
+    return jwCanKeepActiveTaskSnapshot(saved.task) ? {...saved.task,_jwSummaryOnly:true} : null;
   } catch {
     return null;
   }
@@ -33981,7 +34028,7 @@ window.jwReadDurableTaskSnapshot = function(taskId) {
 function jwRememberActiveTaskSnapshot(task) {
   const id = jwActiveTaskDetailId();
   if (!id || !task || String(task.id || '').trim().toLowerCase() !== id.toLowerCase() || !jwCanKeepActiveTaskSnapshot(task)) return;
-  const previous = _jwActiveTaskSnapshot && String(_jwActiveTaskSnapshot.id || '').toLowerCase() === id.toLowerCase()
+  const previous = _jwActiveTaskSnapshot?.key === jwTaskLoadUserKey() && String(_jwActiveTaskSnapshot.id || '').toLowerCase() === id.toLowerCase()
     ? _jwActiveTaskSnapshot.task
     : (window.__jwTaskDetailMemory instanceof Map ? window.__jwTaskDetailMemory.get(id.toLowerCase()) : null);
   const stableTask = typeof jwMergeTaskDetailRecord === 'function'
@@ -34009,13 +34056,14 @@ async function jwRevalidateActiveTaskDetail(taskId) {
   const id = String(taskId || '').trim();
   if (!id || !currentUser || typeof _sb === 'undefined') return null;
   if (_jwActiveTaskRevalidation?.id === id) return _jwActiveTaskRevalidation.promise;
-  if (Date.now() - _jwActiveTaskRevalidatedAt < 1500) return null;
+  if (_jwActiveTaskRevalidatedId === id && Date.now() - _jwActiveTaskRevalidatedAt < 1500) return null;
 
   const key = jwTaskLoadUserKey();
   const promise = _sb.from('jw_tasks').select('*').eq('id', id).maybeSingle()
     .then(({ data, error }) => {
-      _jwActiveTaskRevalidatedAt = Date.now();
       if (key !== jwTaskLoadUserKey() || id !== jwActiveTaskDetailId()) return null;
+      _jwActiveTaskRevalidatedId = id;
+      _jwActiveTaskRevalidatedAt = Date.now();
       if (error) {
         console.warn('Open task revalidation was delayed; keeping the visible task:', error);
         return null;
@@ -34218,11 +34266,11 @@ dbGetTasks = async function() {
   return promise;
 };
 
-async function jwEnsureFullTaskLoaded(taskId) {
+async function jwEnsureFullTaskLoaded(taskId, force = false) {
   const id = String(taskId || '').trim();
   if (!id || typeof _sb === 'undefined') return null;
   const current = typeof getTaskById === 'function' ? getTaskById(id) : null;
-  if (current && current._jwSummaryOnly === false) return current;
+  if (!force && current && current._jwSummaryOnly === false) return current;
   const owner = jwTaskLoadUserKey();
   const loadKey = JSON.stringify([owner,id]);
   if (_jwFullTaskLoads.has(loadKey)) return _jwFullTaskLoads.get(loadKey);
@@ -34231,7 +34279,7 @@ async function jwEnsureFullTaskLoaded(taskId) {
     .then(({ data, error }) => {
       if (owner !== jwTaskLoadUserKey()) return null;
       if (error) throw error;
-      if (!data) return current;
+      if (!data || String(data.id) !== id) return null;
       const full = { ...data, _jwSummaryOnly:false };
       if (typeof upsertLocalTask === 'function') upsertLocalTask(full);
       jwRememberActiveTaskSnapshot(full);
@@ -34290,8 +34338,11 @@ if (typeof openTaskDetailsPage === 'function') {
 
     const activePage = document.querySelector('.page.active')?.id?.replace(/^page-/, '') || '';
     if (activePage && activePage !== 'task-details') {
+      const listPage = document.getElementById('page-'+activePage);
       window.__jwStableTaskReturn = {
         page:activePage,
+        offsets:jwListScrollers(listPage).map(el=>el.scrollTop),
+        anchorTop:jwListAnchor(listPage,id)?.getBoundingClientRect().top,
         scrollY:window.scrollY || document.documentElement.scrollTop || 0,
         taskId:id
       };
@@ -34358,9 +34409,7 @@ if (typeof returnFromTaskDetails === 'function') {
     } catch {}
 
     navigate(saved.page, { replaceHistory:true });
-    setTimeout(() => {
-      try { window.scrollTo({ top:Number(saved.scrollY || 0), behavior:'auto' }); } catch {}
-    }, 80);
+    jwPositionPage(saved.page,saved);
     return false;
   };
 }
@@ -34465,6 +34514,18 @@ function jwApplyBackgroundWorkspaceResults(profileResult, taskResult) {
     const target = _currentPage || (typeof getHomePage === 'function' ? getHomePage() : '');
     if (target && document.getElementById('page-' + target)) {
       navigate(target, { skipHistory:true });
+      // Refreshing a task URL bypasses the list click that normally loads files.
+      if (target === 'task-details') {
+        const id = jwActiveTaskDetailId();
+        const owner = jwTaskLoadUserKey();
+        if (id && getTaskById(id)?._jwSummaryOnly !== false) {
+          jwEnsureFullTaskLoaded(id).then(row=>{
+            if (row && owner === jwTaskLoadUserKey() && id === jwActiveTaskDetailId() && jwTaskDetailIsOpen()) {
+              renderTaskDetailsPage();
+            }
+          }).catch(error=>console.warn('Order attachment refresh delayed:',error));
+        }
+      }
     }
   } catch (err) {
     console.warn('Background workspace render skipped:', err);
@@ -34480,7 +34541,12 @@ function jwLoadWorkspaceInBackground(reason = 'login') {
     ? dbGetUserByEmail(currentUser.email)
     : Promise.resolve(null);
   const taskRequest = typeof jwLoadTaskSummaries === 'function'
-    ? jwLoadTaskSummaries()
+    ? jwLoadTaskSummaries().catch(async error=>{
+        if (owner!==jwUserKey() || !currentUser) throw error;
+        await new Promise(resolve=>setTimeout(resolve,900));
+        if (owner!==jwUserKey()) throw error;
+        return jwLoadTaskSummaries();
+      }).then(rows=>owner===jwUserKey()?jwMergeTaskSummariesWithLoadedRows(rows):[])
     : (typeof dbGetTasks === 'function' ? dbGetTasks() : Promise.resolve([]));
 
   const flight = Promise.allSettled([profileRequest, taskRequest])
@@ -34488,7 +34554,10 @@ function jwLoadWorkspaceInBackground(reason = 'login') {
       if(owner!==jwUserKey())return [];
       jwApplyBackgroundWorkspaceResults(profileResult, taskResult);
       if (profileResult.status === 'rejected') console.warn('Workspace profile refresh delayed:', profileResult.reason);
-      if (taskResult.status === 'rejected') console.warn('Workspace task refresh delayed:', taskResult.reason);
+      if (taskResult.status === 'rejected') {
+        console.warn('Workspace task refresh delayed:', taskResult.reason);
+        notify('Orders could not refresh. Click to retry.', 'warning', {onClick:()=>jwLoadWorkspaceInBackground('retry')});
+      }
       return taskResult.status === 'fulfilled' ? taskResult.value : (Array.isArray(tasks) ? tasks : []);
     })
     .finally(() => {
@@ -35815,11 +35884,15 @@ if (typeof doLogout === 'function' && !doLogout.__jwLiveCoherenceCleanup) {
     document.querySelectorAll('dialog.ops').forEach(el=>el.close());
     _jwActiveTaskSnapshot = null;
     window.__jwLastRenderedTaskSnapshot = null;
+    window.__jwStableTaskReturn = null;
+    window._activeTaskDetailId = '';
+    document.getElementById('task-details-wrap')?.replaceChildren();
     window.__jwTaskDetailMemory = new Map();
     try {
       Object.keys(sessionStorage).filter(key => key.startsWith('jw_task_snapshot:')).forEach(key => sessionStorage.removeItem(key));
     } catch {}
     _jwActiveTaskRevalidation = null;
+    _jwActiveTaskRevalidatedId = '';
     _jwActiveTaskRevalidatedAt = 0;
     clearInterval(_jwLiveRefreshTimer);
     clearInterval(_jwLiveReconcileTimer);
