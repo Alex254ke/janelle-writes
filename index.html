@@ -14126,36 +14126,35 @@ body.dark-mode .jw-live-indicator {
     <div class="section-header"><div class="section-title">Submit <span>Completed Work</span></div></div>
     <div class="card">
       <div class="form-grid">
-        <div class="form-group"><label class="form-label">Select Order</label>
+        <div class="form-group"><label class="form-label" for="writer-submit-select">Select Order</label>
           <select class="form-select" id="writer-submit-select" onchange="toggleSubmitType()">
             <option value="">— Select Order —</option>
           </select></div>
-        <div class="form-group form-full" id="writer-submit-details" style="display:none;"></div>
-        <div class="form-group"><label class="form-label">Submission Type</label>
+        <div class="form-group"><label class="form-label" for="writer-submit-type">Submission Type</label>
           <select class="form-select" id="writer-submit-type" onchange="toggleSubmitSection()">
             <option value="file">📎 File Upload</option>
             <option value="link">🔗 Link / URL</option>
             <option value="text">📝 Inline Text</option>
           </select></div>
+        <div class="form-group form-full" id="writer-submit-details" style="display:none;"></div>
         <div class="form-group form-full" id="sw-file-group">
-          <label class="form-label">Upload File(s)</label>
-          <div class="upload-zone" id="sw-upload-zone" onclick="document.getElementById('sw-file-input').click()" ondragover="dragOver(event)" ondrop="dropFiles(event)">
-            <div class="upload-icon">☁️</div>
-            <div class="upload-text">Click to upload or drag & drop</div>
-            <div class="upload-sub">PDF, DOCX, TXT, images supported</div>
-          </div>
+          <div class="form-label">Files to submit <span id="sw-file-summary" role="status"></span></div>
+          <button type="button" class="upload-zone" id="sw-upload-zone" onclick="document.getElementById('sw-file-input').click()" ondragover="dragOver(event)" ondragleave="this.classList.remove('dragover')" ondrop="dropFiles(event)">
+            <span class="upload-text">Choose files or drag them here</span>
+            <span class="upload-sub">Add one or more documents, slides, spreadsheets or images.</span>
+          </button>
           <input type="file" id="sw-file-input" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.rtf,.jpg,.jpeg,.png,.webp" multiple style="display:none" onchange="handleFiles(this.files)">
           <div class="file-list" id="sw-file-list"></div>
         </div>
         <div class="form-group form-full" id="sw-link-group" style="display:none;">
-          <label class="form-label">Document Link</label>
+          <label class="form-label" for="sw-link">Document Link</label>
           <input type="url" class="form-input" id="sw-link" placeholder="https://drive.google.com/...">
         </div>
         <div class="form-group form-full" id="sw-text-group" style="display:none;">
-          <label class="form-label">Inline Text Submission</label>
+          <label class="form-label" for="sw-text">Inline Text Submission</label>
           <textarea class="form-textarea" id="sw-text" rows="8" placeholder="Paste your completed work here..."></textarea>
         </div>
-        <div class="form-group form-full"><label class="form-label">Notes to Employer</label><textarea class="form-textarea" id="sw-notes" rows="3" placeholder="Any notes or comments about the submission..."></textarea></div>
+        <div class="form-group form-full"><label class="form-label" for="sw-notes">Notes to Employer</label><textarea class="form-textarea" id="sw-notes" rows="3" placeholder="Any notes or comments about the submission..."></textarea></div>
       </div>
       <hr class="divider">
       <div style="display:flex;gap:12px;justify-content:flex-end;">
@@ -14177,12 +14176,12 @@ body.dark-mode .jw-live-indicator {
   <div class="page content" id="page-writer-tracker">
     <div class="section-header"><div class="section-title">Task <span>Tracker</span></div></div>
     <div class="form-group mb-6" style="max-width:420px;">
-      <label class="form-label">Select Order to Track</label>
+      <label class="form-label" for="writer-tracker-select">Select Order to Track</label>
       <select class="form-select" id="writer-tracker-select" onchange="writerLoadTracker()"><option value="">— Choose an order —</option></select>
     </div>
     <div id="writer-tracker-empty" style="text-align:center;padding:60px;color:var(--muted);">
-      <div style="font-size:48px;margin-bottom:12px;">📡</div>
-      <p>Select an order to see progress.</p>
+      <strong>Track an order</strong>
+      <p>Choose an order above to see its timeline, deadline and current status.</p>
     </div>
     <div id="writer-tracker-content" style="display:none;">
       <div class="tracker-grid">
@@ -14766,6 +14765,7 @@ body.dark-mode .jw-live-indicator {
 <link rel="stylesheet" href="/assets/notification-studio.css?v=1">
 <link rel="stylesheet" href="/assets/workspace-fit.css?v=1">
 <link rel="stylesheet" href="/assets/sidebar-studio.css?v=1" media="screen">
+<link rel="stylesheet" href="/assets/detail-studio.css?v=1" media="screen">
 <script defer src="/assets/chat-viewport.js?v=1"></script>
 <script src="/assets/bid-chat.js"></script>
 <script>
@@ -19635,12 +19635,15 @@ function handleFiles(files) {
 
 function renderFileList() {
   const list = document.getElementById('sw-file-list');
+  const summary = document.getElementById('sw-file-summary');
+  if (summary) summary.textContent = _uploadedFiles.length
+    ? `${_uploadedFiles.length} selected · ${formatSize(_uploadedFiles.reduce((sum,file)=>sum+file.size,0))}` : '';
   list.innerHTML = _uploadedFiles.map((f,i) => `
     <div class="file-item">
       <span class="file-icon">${fileIcon(f.name)}</span>
       <span class="file-name">${esc(f.name)}</span>
       <span class="file-size">${formatSize(f.size)}</span>
-      <span class="file-remove" onclick="removeFile(${i})">✕</span>
+      <button type="button" class="file-remove" aria-label="Remove ${esc(f.name)}" onclick="removeFile(${i})">✕</button>
     </div>
   `).join('');
 }

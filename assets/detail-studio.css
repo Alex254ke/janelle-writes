@@ -1,0 +1,195 @@
+/* Screen-only: do not carry the studio surfaces into printed statements. */
+#app-shell .page {
+  --studio-lavender:color-mix(in srgb,var(--depth-violet) 9%,var(--paper));
+  --studio-mint:color-mix(in srgb,var(--ocean) 9%,var(--paper));
+  --studio-soft:color-mix(in srgb,var(--depth-ink) 73%,var(--paper));
+}
+#app-shell #page-task-details .task-detail-page-card {
+  background:transparent; border:none; box-shadow:none; overflow:visible;
+}
+#app-shell #page-task-details .task-detail-cover {
+  position:relative; border-radius:20px; padding:19px 22px;
+  background:radial-gradient(ellipse at 73% 125%,#735ac9,transparent 60%),linear-gradient(115deg,#142e49,#34296b 72%,#544098);
+  box-shadow:inset 0 2px 3px #fff3,0 7px 15px #2726541a;
+}
+#app-shell #page-task-details .task-detail-cover-top { align-items:center; gap:14px }
+#page-task-details .task-detail-cover-top > div:first-child { flex:1 1 420px; min-width:0; padding-left:96px; position:relative }
+#page-task-details .task-detail-cover-top > div:first-child::before,
+#sw-upload-zone::before,#writer-tracker-empty::before,
+#wallet-wrap .admin-control-grid .admin-control-card::before,
+#page-invoices .ops-list article:has(>button[data-invoice])::before {
+  content:""; width:var(--tile,84px); height:var(--tile,84px); flex:none;
+  background:url(sidebar-art.webp) var(--position,0% 0%)/300% 300% no-repeat;
+  filter:drop-shadow(0 4px 4px #22154225); pointer-events:none;
+}
+#page-task-details .task-detail-cover-top > div:first-child::before { position:absolute; left:0; top:50%; translate:0 -50% }
+#app-shell #page-task-details .task-detail-kicker { background:none; color:#a5f5e2; padding:0; margin:0 0 4px; letter-spacing:.1em }
+#app-shell #page-task-details .task-detail-title { font:700 clamp(21px,2vw,29px)/1.22 'DM Sans',sans-serif; letter-spacing:-.035em; color:white; overflow-wrap:anywhere }
+#app-shell #page-task-details .task-detail-sub { color:#f0f1ff; font-size:13px; margin-top:6px }
+#app-shell #page-task-details .task-detail-actions { gap:8px; flex-wrap:wrap; max-width:100% }
+#app-shell #page-task-details .task-detail-actions button { min-height:38px; border-radius:12px; box-shadow:inset 0 2px 2px #fff4,0 3px 4px #13143645; white-space:normal }
+#app-shell #page-task-details .task-detail-body { padding:14px 0; gap:14px; grid-template-columns:minmax(0,1fr); background:none }
+#app-shell #page-task-details .task-detail-grid { gap:10px; grid-template-columns:repeat(4,minmax(0,1fr)) }
+#app-shell #page-task-details :is(.task-detail-stat,.task-detail-section,.public-rating-panel,.jw-review-workflow),
+#app-shell #writer-tracker-content .card,#app-shell #writer-earnings-wrap > .card,
+#app-shell #wallet-wrap > .card,#app-shell #invoice-print-area {
+  border:1px solid var(--depth-edge); background:var(--depth-surface); border-radius:17px; box-shadow:var(--depth-lift);
+  min-width:0; overflow-wrap:anywhere; color:var(--depth-ink); margin:0;
+}
+#app-shell #page-task-details .task-detail-stat { padding:11px 14px; position:relative }
+#app-shell #page-task-details .task-detail-stat-label {
+  display:flex; align-items:center; gap:6px; color:var(--studio-soft); font-size:10px; margin:0 0 5px; font-weight:700;
+}
+#page-task-details .task-detail-stat-label::before {
+  content:""; width:10px; height:10px; border-radius:50%; flex:none;
+  background:radial-gradient(circle at 35% 25%,white,var(--bead,#8463ec) 47%,#36326d); box-shadow:0 2px 3px #28206033;
+}
+#page-task-details .task-detail-stat:nth-child(3n+1) { --bead:#18b8a0 }
+#page-task-details .task-detail-stat:nth-child(3n+2) { --bead:#ffb240 }
+#app-shell #page-task-details .task-detail-stat-value { color:var(--depth-ink); font-size:14px; font-variant-numeric:tabular-nums }
+#app-shell #page-task-details .task-detail-stat:nth-child(3) .task-detail-stat-value { color:var(--ocean); font-weight:800 }
+#app-shell #page-task-details .task-detail-section { padding:16px 18px }
+#app-shell #page-task-details :is(.task-detail-section-title,.jw-submission-title) { color:var(--depth-ink); font:700 17px/1.35 'DM Sans',sans-serif; letter-spacing:-.02em; margin-bottom:8px }
+#page-task-details .task-detail-section:has(> .task-detail-text) .task-detail-section-title::before {
+  content:""; display:inline-block; vertical-align:-2px; height:16px; width:6px; margin-right:8px; border-radius:5px;
+  background:linear-gradient(#ac95ff,#5741b3); box-shadow:0 2px 4px #453e8d30;
+}
+#app-shell #page-task-details .task-detail-text { color:var(--depth-ink); font-size:14px; line-height:1.65 }
+#app-shell #page-task-details #jw-task-submissions-section { background:linear-gradient(120deg,var(--studio-mint),var(--paper)); border-color:color-mix(in srgb,var(--ocean) 30%,var(--depth-edge)) }
+#app-shell :is(#page-task-details,#page-writer-submit) :is(.instruction-file-card,.jw-submission-file,.submission-file-card) {
+  padding:12px; gap:10px; border:1px solid var(--depth-edge); background:var(--depth-surface); border-radius:14px;
+  box-shadow:var(--depth-lift); flex-wrap:wrap; min-width:0;
+}
+#app-shell :is(#page-task-details,#page-writer-submit) :is(.instruction-file-main,.submission-file-main,.jw-submission-file > div:nth-child(2)) { min-width:0; flex:1 1 170px; overflow-wrap:anywhere }
+#app-shell .page :is(.instruction-file-card,.submission-file-card,.jw-submission-file) :is(.submission-file-name,.jw-submission-file-name) { white-space:normal; overflow-wrap:anywhere; color:var(--depth-ink) }
+#app-shell #page-task-details :is(.jw-submission-box,.jw-submission-grid) { min-width:0 }
+#app-shell #page-task-details .jw-submission-box { background:var(--paper); border-color:var(--depth-edge); box-shadow:var(--depth-inset) }
+
+/* Submission and tracking */
+#app-shell #page-writer-submit > .card { padding:clamp(14px,2vw,22px) }
+#app-shell #page-writer-submit .form-grid { gap:15px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+#page-writer-submit .form-grid > .form-group { margin:0; min-width:0 }
+#page-writer-submit .form-grid .form-full { grid-column:1/-1 }
+#app-shell :is(#page-writer-submit,#page-writer-tracker,#page-profile,#page-wallet) .form-label { color:var(--studio-soft); font-size:11px; font-weight:700 }
+#app-shell #sw-upload-zone {
+  --position:50% 50%; --tile:72px; display:grid; grid-template-columns:auto minmax(0,auto);
+  align-items:center; justify-content:center; gap:3px 16px; width:100%; min-height:0;
+  border:1.5px dashed var(--depth-violet); border-radius:17px; padding:12px 18px;
+  background:linear-gradient(115deg,var(--studio-mint),var(--studio-lavender)); box-shadow:var(--depth-inset);
+  font-family:inherit; color:var(--depth-ink); text-align:left;
+}
+#sw-upload-zone::before { grid-row:1/3; clip-path:inset(6% 0) }
+#sw-upload-zone > span { pointer-events:none; margin:0 }
+#app-shell #sw-upload-zone .upload-text { align-self:end; font-size:15px; font-weight:700; color:var(--depth-violet) }
+#app-shell #sw-upload-zone .upload-sub { align-self:start; font-size:13px; color:var(--studio-soft); line-height:1.5 }
+#app-shell #sw-upload-zone:is(:focus-visible,.dragover,:hover) { outline:2px solid var(--depth-violet); outline-offset:2px }
+#sw-file-summary { float:right; color:var(--ocean); text-transform:none; letter-spacing:0 }
+#sw-file-list:empty { display:none }
+#app-shell #sw-file-list .file-item,#app-shell #writer-submit-details .submission-preview-box {
+  border-radius:13px; background:var(--depth-well); box-shadow:var(--depth-inset); padding:10px 13px; color:var(--depth-ink); overflow-wrap:anywhere;
+}
+#sw-file-list .file-name { white-space:normal; overflow-wrap:anywhere; min-width:0 }
+#sw-file-list .file-remove { width:34px; height:34px; border:0; background:var(--paper); border-radius:10px; color:var(--critical); box-shadow:var(--depth-lift) }
+#app-shell #sw-notes { min-height:68px; height:72px; resize:vertical }
+#page-writer-submit .divider { margin:15px 0 }
+#app-shell #page-writer-tracker > .form-group { margin-bottom:14px }
+#app-shell #writer-tracker-empty { display:flex; flex-direction:column; gap:5px; align-items:center; --position:100% 50% }
+#writer-tracker-empty::before { display:block; margin:auto }
+#writer-tracker-empty strong { font-size:19px }
+#writer-tracker-empty p { color:var(--studio-soft); font-size:14px }
+#app-shell #writer-tracker-content .tracker-grid { gap:14px }
+#app-shell #writer-tracker-content :is(.tracker-card,.card) { padding:18px; min-width:0; overflow-wrap:anywhere }
+#app-shell #writer-tracker-content .tl-body { padding:10px 13px; border-radius:13px; background:var(--depth-well); color:var(--depth-ink); min-width:0; margin-bottom:10px }
+#writer-tracker-content .tl-dot.done { background:linear-gradient(130deg,#91f5d7,#048c80); box-shadow:0 3px 7px #087b6855 }
+#app-shell :is(#writer-tracker-content .progress-bar,.profile-progress) { background:var(--depth-well); box-shadow:var(--depth-inset); height:10px; border-radius:99px }
+#app-shell :is(#wtr-progress,.profile-progress-fill) { background:linear-gradient(95deg,#5740c0,#9376fc,#16b5a3); box-shadow:inset 0 2px 2px #ffffff50 }
+
+/* Profiles */
+#app-shell #page-profile .profile-layout { gap:16px }
+#app-shell #page-profile .profile-form-card { min-width:0; padding:clamp(15px,2vw,24px) }
+#app-shell #page-profile .profile-section-grid { gap:12px 16px }
+#app-shell #page-profile .profile-section-grid .form-group { min-width:0; margin-bottom:10px }
+#app-shell #page-profile :is(.profile-upload-row,.profile-completion,.profile-bio-preview) {
+  padding:14px; border-radius:15px; background:linear-gradient(125deg,var(--studio-mint),var(--studio-lavender));
+  box-shadow:var(--depth-inset); color:var(--depth-ink);
+}
+#app-shell #page-profile .profile-upload-row > div:last-child { flex:1 1 190px; min-width:0 }
+#app-shell #page-profile .profile-upload-row button { margin:3px 0 }
+#app-shell #page-profile .profile-cover { background:radial-gradient(circle at 20% 15%,#68eacf70,transparent 38%),radial-gradient(circle at 85% 85%,#ba94ff99,transparent 45%),linear-gradient(120deg,#14455c,#452b98) }
+#page-profile :is(.profile-avatar-large,.profile-mini-avatar),.partner-profile-avatar { box-shadow:0 5px 14px #24195030,0 0 0 3px var(--paper,#fff) }
+#app-shell #page-profile :is(.profile-role-pill,.profile-chip) { color:var(--depth-violet); background:var(--studio-lavender); border-color:var(--depth-edge); box-shadow:var(--depth-lift) }
+#app-shell .profile-summary { overflow-wrap:anywhere }
+.partner-profile-card .partner-profile-meta-item,.partner-profile-card .partner-profile-bio { border-radius:14px; box-shadow:inset 0 2px 5px #20194612 }
+#app-shell #page-profile .public-rating-review { border-inline-start:3px solid var(--depth-violet); border-radius:10px; padding:10px; background:var(--depth-well) }
+
+/* Balances and partner statements */
+#app-shell #writer-earnings-wrap .writer-earnings-card {
+  display:grid; grid-template-columns:1fr 1.25fr; gap:5px 20px; padding:20px; margin-bottom:14px!important;
+  background:radial-gradient(ellipse at 70% 130%,#5f59ac,transparent 65%),linear-gradient(115deg,#142e49,#392b79);
+}
+#writer-earnings-wrap .wec-amount { font:700 clamp(24px,2.4vw,34px)/1.2 'DM Sans',sans-serif; letter-spacing:-.035em }
+#writer-earnings-wrap :is(.wec-sub,.wec-label) { opacity:1; color:#eae7ff; margin:0 }
+#writer-earnings-wrap .wec-rows { grid-area:1/2/4/3; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; border:0; margin:0; padding:0 }
+#writer-earnings-wrap .wec-row { flex-direction:column; justify-content:center; padding:14px; border:1px solid #ffffff30; border-radius:15px; box-shadow:inset 0 2px 2px #ffffff1f,0 6px 12px #180f3325; background:#ffffff10 }
+#writer-earnings-wrap .wec-row span:last-child { font-size:18px; font-variant-numeric:tabular-nums }
+#writer-earnings-wrap .wec-amount,#writer-earnings-wrap .wec-row { overflow-wrap:anywhere }
+#writer-earnings-wrap .earnings-table-wrap { overflow-x:auto }
+#app-shell #wallet-wrap :is(.admin-control-grid,.wallet-action-grid) { gap:14px; margin-bottom:14px!important }
+#app-shell #wallet-wrap .admin-control-grid .admin-control-card {
+  display:flex; flex-direction:column; justify-content:center; align-items:flex-start; min-width:0;
+  padding:16px 16px 16px 76px; min-height:98px; position:relative; overflow-wrap:anywhere;
+  background:linear-gradient(115deg,var(--studio-mint),var(--paper));
+}
+#app-shell #wallet-wrap .admin-control-grid .admin-control-card::before {
+  --tile:54px; --position:0% 100%; position:absolute; inset:50% auto auto 12px; translate:0 -50%; border-radius:0;
+}
+#app-shell #wallet-wrap .admin-control-grid .admin-control-card:nth-child(2) { --hue:#ad9ff6; background:linear-gradient(110deg,var(--studio-lavender),var(--paper)) }
+#app-shell #wallet-wrap .admin-control-grid .admin-control-card:nth-child(2)::before { --position:100% 50% }
+#app-shell #wallet-wrap .admin-control-grid .admin-control-card:nth-child(3)::before { --position:50% 100% }
+#app-shell #wallet-wrap .admin-control-card strong { color:var(--depth-ink); font:750 21px/1.25 'DM Sans',sans-serif }
+#app-shell #wallet-wrap .admin-control-card span { color:var(--studio-soft); font-size:12px }
+#app-shell #wallet-wrap .wallet-action-grid > .card { padding:18px; min-width:0; border-top:3px solid var(--depth-violet) }
+#app-shell :is(#wallet-wrap,#invoice-print-area,#writer-earnings-wrap) table th { background:#232c50!important; color:#f5f5ff!important }
+#app-shell #invoice-print-area .invoice-header { border-bottom:1px solid var(--depth-edge); display:flex; flex-wrap:wrap; gap:14px }
+#app-shell #invoice-print-area .invoice-totals { background:var(--depth-well); box-shadow:var(--depth-inset); border-radius:15px; padding:14px; max-width:100% }
+#app-shell #invoice-print-area .invoice-row { gap:8px; flex-wrap:wrap; font-variant-numeric:tabular-nums }
+#page-invoices .ops-list { border:0; background:none; box-shadow:none; display:grid; gap:10px }
+#page-invoices .ops-list article,dialog.ops.invoice article {
+  border:1px solid var(--op-edge); border-radius:15px; background:var(--op-paper);
+  box-shadow:inset 0 1px 2px #fff2,0 5px 14px #2c245611; min-width:0;
+}
+#page-invoices .ops-list article:has(>button[data-invoice])::before { --tile:48px; --position:50% 100%; display:block }
+#page-invoices .ops-list article > button[data-invoice] { border-radius:12px; box-shadow:var(--depth-lift); min-height:40px }
+#page-invoices .ops-bar input { background:var(--paper); box-shadow:var(--depth-inset) }
+dialog.ops.invoice { border-radius:21px; background:var(--op-paper); color:var(--op-text); box-shadow:0 22px 70px #08133655 }
+dialog.ops.invoice article { margin-top:9px; background:color-mix(in srgb,var(--op-paper) 94%,#8961fa) }
+dialog.ops.invoice h2 { color:var(--op-text); margin:7px 0 }
+dialog.ops.invoice .ops-bar { justify-content:flex-end; margin-bottom:0 }
+
+@media(max-width:900px) {
+  #app-shell #page-task-details .task-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #app-shell #writer-earnings-wrap .writer-earnings-card { grid-template-columns:minmax(0,1fr) }
+  #writer-earnings-wrap .wec-rows { grid-area:auto; margin-top:8px }
+  #app-shell #writer-tracker-content .tracker-grid,#app-shell #wallet-wrap .wallet-action-grid { grid-template-columns:minmax(0,1fr) }
+}
+@media(max-width:650px) {
+  #app-shell #page-task-details .task-detail-cover { padding:14px }
+  #app-shell #page-task-details .task-detail-cover-top > div:first-child { --tile:54px; padding:0 58px 0 0 }
+  #page-task-details .task-detail-cover-top > div:first-child::before { left:auto; right:0; top:0; translate:none }
+  #app-shell #page-task-details .task-detail-actions button { flex:1 1 auto; width:auto; padding:9px; min-height:42px }
+  #app-shell #page-task-details :is(.task-detail-body,.task-detail-grid) { gap:9px }
+  #app-shell #page-task-details :is(.task-detail-stat,.task-detail-section) { padding:12px }
+  #app-shell #page-task-details .task-detail-stat-label { font-size:10px; letter-spacing:.02em }
+  #app-shell #page-task-details .jw-submission-head { flex-wrap:wrap }
+  #app-shell #page-writer-submit .form-grid { grid-template-columns:minmax(0,1fr); gap:12px }
+  #app-shell #sw-upload-zone { --tile:48px; padding:14px 10px; gap:4px 10px }
+  #app-shell #sw-upload-zone .upload-sub { font-size:12px }
+  #app-shell #writer-earnings-wrap .writer-earnings-card { padding:14px }
+  #writer-earnings-wrap .wec-row { padding:10px; gap:6px }
+  #writer-earnings-wrap .wec-row span:last-child { font-size:15px }
+  #app-shell #wallet-wrap .admin-control-grid { grid-template-columns:minmax(0,1fr) }
+  #app-shell #wallet-wrap .admin-control-grid .admin-control-card { min-height:76px; padding-block:10px }
+  #app-shell #page-invoices .ops-list article > button[data-invoice] { width:100% }
+  #app-shell #invoice-print-area { padding:14px }
+}
+
