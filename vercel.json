@@ -1,5 +1,13 @@
 {
   "rewrites": [
+    { "source": "/blog", "destination": "/guides/blog.html" },
+    { "source": "/blog/apa-vs-harvard", "destination": "/guides/apa-vs-harvard.html" },
+    { "source": "/blog/postgraduate-research-proposal", "destination": "/guides/postgraduate-research-proposal.html" },
+    { "source": "/blog/proofreading-vs-editing", "destination": "/guides/proofreading-vs-editing.html" },
+    { "source": "/blog/freelance-writing-brief", "destination": "/guides/freelance-writing-brief.html" },
+    { "source": "/services/editing", "destination": "/guides/editing.html" },
+    { "source": "/for-writers", "destination": "/guides/for-writers.html" },
+    { "source": "/international-students", "destination": "/guides/international-students.html" },
     {
       "source": "/admin",
       "destination": "/index.html"
@@ -10,6 +18,7 @@
     }
   ],
   "headers": [
+    { "source": "/admin", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
     {
       "source": "/(.*)",
       "headers": [

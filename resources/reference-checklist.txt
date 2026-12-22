@@ -1,0 +1,12 @@
+Janelle Writes | Reference audit
+Course: ______  Style and edition: ______  Local guide URL: ______
+[ ] Match each in-text citation to its reference and check for unused entries.
+[ ] Check spelling, year and author order against the original source.
+[ ] Verify direct quotations word for word and record page or other locator.
+[ ] Distinguish whole books from chapters and journal articles.
+[ ] Check italics, capitalisation and publication details against the style guide.
+[ ] Test each DOI or URL. Never invent missing publication details.
+[ ] Check ordering, spacing and indentation in the exported document.
+Outstanding items (source / issue / correction):
+_____________________________________________________
+https://www.janellewrites.it.com/blog/apa-vs-harvard

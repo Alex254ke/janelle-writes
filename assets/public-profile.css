@@ -1,0 +1,20 @@
+.guide-answer{padding:18px 22px;margin:20px auto;border-radius:18px;background:white;color:#193344;cursor:pointer}
+.guide-answer summary{font-weight:700}
+.guide-answer p{margin-top:10px}
+#modal-partner-profile{--tile:#f5f6ff;--rim:#dfe2f3;--accent:#5140b5}
+.dark-mode #modal-partner-profile{--tile:#232b43;--rim:#414a67;--accent:#c6baff}
+#modal-partner-profile .modal{position:relative;padding:18px;border-radius:24px;max-height:90dvh;overflow:auto}
+#partner-profile-modal-title{padding:5px 44px 14px 4px;font:700 20px 'DM Sans',sans-serif}
+#modal-partner-profile .profile-dismiss{position:absolute;right:16px;top:14px;font-size:23px;cursor:pointer;border-radius:50%;width:40px;height:40px;color:var(--accent);background:var(--tile);border:1px solid var(--rim)}
+#partner-profile-body .partner-profile-card{border:1px solid var(--rim);box-shadow:0 7px 20px #24215212;overflow-wrap:anywhere}
+#partner-profile-body .partner-profile-hero{height:88px;background:url(studio-writer.webp) right 5% bottom/auto 95% no-repeat,radial-gradient(circle at 18% 120%,#61dacb,transparent 47%),linear-gradient(115deg,#352c79,#8672de 72%,#d5ceff)}
+#partner-profile-body .partner-profile-main{padding:0 clamp(12px,4vw,24px) 20px;position:relative}
+#partner-profile-body .partner-profile-avatar-wrap{margin:-47px auto 9px}
+#partner-profile-body .partner-profile-avatar{width:94px;height:94px;box-shadow:0 6px 14px #24195835}
+#partner-profile-body .partner-profile-name{font:750 24px/1.2 'DM Sans',sans-serif;text-align:center}
+#partner-profile-body .partner-profile-title{text-align:center;color:var(--accent)}
+#partner-profile-body .partner-profile-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:9px}
+#partner-profile-body :is(.partner-profile-meta-item,.public-rating-panel,.partner-profile-bio){background:var(--tile);border:1px solid var(--rim);border-radius:14px;padding:14px;min-width:0;box-shadow:inset 0 1px 3px #3022740a}
+#partner-profile-body .partner-profile-meta-item>span{color:var(--accent)}
+#partner-profile-body .partner-profile-bio{border-left:4px solid #33b6a6;white-space:pre-line}
+@media(max-width:480px){#modal-partner-profile .modal{padding:10px}#partner-profile-body .partner-profile-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}

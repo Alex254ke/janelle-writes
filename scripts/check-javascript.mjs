@@ -29,6 +29,10 @@ let inlineIndex = 0;
 
 while ((match = scriptPattern.exec(html))) {
   if (/\bsrc\s*=/i.test(match[1])) continue;
+  if (match[1].includes('type="application/ld+json"')) {
+    JSON.parse(match[2]);
+    continue;
+  }
   inlineIndex += 1;
   const filename = `index.html:inline-script-${inlineIndex}`;
   if (/\btype\s*=\s*["']module["']/i.test(match[1])) {

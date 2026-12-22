@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://www.janellewrites.it.com/sitemap.xml
