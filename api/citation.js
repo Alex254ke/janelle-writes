@@ -78,7 +78,48 @@ async function crossref(doi,signal){
   if(m.type!=='journal-article'||!m.title?.[0]||m.DOI.toLowerCase()!==doi.toLowerCase())throw Error();
   return {kind:'journal',title:clean(m.title[0].replace(/<[^>]*>/g,'')),url:'https://doi.org/'+m.DOI,
     authors:(m.author||[]).slice(0,100).map(a=>clean(a.name||[a.family,a.given].filter(Boolean).join(', '))).join('\n'),
-    date:date(m.published?.['date-parts']?.[0]?.[0]),site:clean(m['container-title']?.[0]),volume:clean(m.volume),issue:clean(m.issue),pages:clean(m.page)};
+    date:date(m.published?.['date-parts']?.[0]?.[0]),site:clean(m['container-title']?.[0]),volume:clean(m.volume),issue:clean(m.issue),
+    pages:clean(m.page||(m['article-number']?'Article '+m['article-number']:''))};
+}
+export function articleKey({hostname,pathname}){
+  const pmc=/^\/(?:pmc\/)?articles\/(PMC\d+)(?:\/|$)/i.exec(pathname);
+  if(pmc&&['pmc.ncbi.nlm.nih.gov','www.ncbi.nlm.nih.gov'].includes(hostname))
+    return {field:'pmcid',id:pmc[1].toUpperCase()};
+  const med=/^\/(?:pubmed\/)?(\d+)\/?$/.exec(pathname);
+  if(med&&(hostname==='pubmed.ncbi.nlm.nih.gov'||(hostname==='www.ncbi.nlm.nih.gov'&&pathname.startsWith('/pubmed/'))))
+    return {field:'pmid',id:med[1]};
+  const pii=/^\/science\/article\/(?:abs\/)?pii\/([A-Z0-9]{10,25})\/?$/i.exec(pathname);
+  if(pii&&['www.sciencedirect.com','sciencedirect.com'].includes(hostname))
+    return {field:'pii',id:pii[1]};
+}
+async function indexedArticle({field,id},url,signal){
+  if(field==='pii'){
+    const endpoint='https://api.crossref.org/works?rows=2&filter=alternative-id:'+id;
+    const {message:m}=JSON.parse(await read(endpoint,signal,true));
+    const item=m.items[0];
+    if(m['total-results']===1&&item?.['alternative-id']?.includes(id)&&item.DOI)
+      return crossref(item.DOI,signal);
+    return;
+  }
+  const query=field==='pmcid'?'PMCID:'+id:'EXT_ID:'+id+' AND SRC:MED';
+  const endpoint='https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=1&query=';
+  const data=JSON.parse(await read(endpoint+encodeURIComponent(query),signal,true));
+  const a=data.resultList.result[0];
+  if(data.hitCount!==1||String(a?.[field])!==id)return;
+  const doi=/^10\.\d{4,9}\/\S+$/.test(a.doi)?a.doi:'';
+  if(doi){
+    try{
+      const journal=await crossref(doi,AbortSignal.any([signal,AbortSignal.timeout(3000)]));
+      journal.pages ||= clean(a.pageInfo);
+      return journal;
+    }catch{/* Use the matched record if Crossref is unavailable. */}
+  }
+  const j=a.journalInfo;
+  if(!a.title||!j?.journal?.title)return;
+  const authors=(a.authorList?.author||[]).slice(0,100).map(p=>p.collectiveName?'='+clean(p.collectiveName):
+    [clean(p.lastName),clean(p.firstName)].filter(Boolean).join(', ')).filter(Boolean).join('\n');
+  return {kind:'journal',url:doi?'https://doi.org/'+doi:url,title:clean(a.title),authors,
+    date:date(a.pubYear),site:clean(j.journal.title),volume:clean(j.volume),issue:clean(j.issue),pages:clean(a.pageInfo)};
 }
 export async function lookup(input,signal){
   const raw=input.trim().replace(/^doi:\s*/i,'');
@@ -86,6 +127,13 @@ export async function lookup(input,signal){
   const u=sourceURL(bare?'https://doi.org/'+raw:raw.includes('://')?raw:'https://'+raw);
   const doi=decodeURIComponent(u.pathname).match(/(?:^|\/)(10\.\d{4,9}\/\S+)$/i)?.[1];
   if(doi)try{return await crossref(doi,signal)}catch{}
+  const key=articleKey(u);
+  if(key)try{
+    const record=await indexedArticle(key,u.href,AbortSignal.any([signal,AbortSignal.timeout(6500)]));
+    if(record)return record;
+  }catch{/* Fall back to the original public page. */}
+  if(['arxiv.org','www.arxiv.org'].includes(u.hostname))
+    u.pathname=u.pathname.replace(/^\/pdf\/((?:[a-z.-]+\/)?\d+(?:\.\d+)?(?:v\d+)?)(?:\.pdf)?$/i,'/abs/$1');
   const data=page(await read(u,signal),u.href);
   if(data.doi&&data.doi!==doi)try{return await crossref(data.doi,signal)}catch{}
   return data;

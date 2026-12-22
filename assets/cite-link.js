@@ -24,7 +24,7 @@ export function format(style,d,now=new Date()){
   const short=count>=3?first.last+' et al.':join(people.map(p=>p.last),harvard||mla?'and':'&');
   const site=d.site||(!journal?new URL(d.url).hostname.replace(/^www\./,''):'');
   const pp=d.pages.replace(/(\d)-(?=\d)/g,'$1–');
-  const locator=pp?(/[-–,]/.test(pp)?'pp. ':'p. ')+pp:'';
+  const locator=/^Article /i.test(pp)?pp:pp?(/[-–,]/.test(pp)?'pp. ':'p. ')+pp:'';
   const parts=[];
   const put=(s,italic=false)=>{if(s)parts.push([s,italic])};
   if(mla){
@@ -115,7 +115,7 @@ export function init(id){
       fields.open=!!missing.length;show();
     }catch{
       if(current!==ticket)return;
-      status.textContent='Unable to read that source. Try its public HTTPS page or DOI, or fill in the details below.';
+      status.textContent='No citation found. Some sites block automatic lookup. Try the article page instead of a PDF, paste a DOI, or enter details below.';
       fields.open=true;
       if(/^https:\/\//i.test(entry.value)&&!web.elements.url.value)web.elements.url.value=entry.value;
     }finally{clearTimeout(timer);if(current===ticket)stopLookup()}
