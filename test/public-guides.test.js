@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync as read } from 'node:fs';
 const get = file => read(file,'utf8');
 test('public sitemap covers static routes, unique metadata and working internal resources',()=>{
-  const routes = JSON.parse(get('vercel.json')).rewrites.filter(r=>r.destination.startsWith('/guides/'));
+  const routes = JSON.parse(get('vercel.json')).rewrites.filter(r=>/^\/(guides|tools)\//.test(r.destination));
   const paths = new Map([['/','index.html'],...routes.map(r=>[r.source,r.destination.slice(1)])]);
   const titles = new Set(), descriptions = new Set();
   const sitemap = get('sitemap.xml');
@@ -18,7 +18,7 @@ test('public sitemap covers static routes, unique metadata and working internal 
     JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1]);
     if(path==='/') continue;
     assert.equal(html.match(/<h1>/g).length,1);
-    assert.match(html, /<img class="cover"/);
+    if(!path.startsWith('/tools')) assert.match(html, /<img class="cover"/);
     for (const [,asset] of html.matchAll(/<img [^>]*src="\/([^"]+)"/g)) {
       assert.equal(read(asset).readUInt16BE(0),0xffd8);
     }

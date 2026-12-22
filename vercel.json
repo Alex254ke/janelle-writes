@@ -1,5 +1,16 @@
 {
   "rewrites": [
+    { "source": "/tools/apa-citation-generator", "destination": "/tools/apa-citation-generator.html" },
+    { "source": "/tools/harvard-reference-generator", "destination": "/tools/harvard-reference-generator.html" },
+    { "source": "/tools/mla-citation-generator", "destination": "/tools/mla-citation-generator.html" },
+    { "source": "/tools/word-counter", "destination": "/tools/word-counter.html" },
+    { "source": "/tools/words-to-pages", "destination": "/tools/words-to-pages.html" },
+    { "source": "/tools/reading-time", "destination": "/tools/reading-time.html" },
+    { "source": "/tools/gpa-calculator", "destination": "/tools/gpa-calculator.html" },
+    { "source": "/tools/study-planner", "destination": "/tools/study-planner.html" },
+    { "source": "/tools/proposal-builder", "destination": "/tools/proposal-builder.html" },
+    { "source": "/tools/writing-rate-calculator", "destination": "/tools/writing-rate-calculator.html" },
+    { "source": "/tools", "destination": "/tools/tools.html" },
     { "source": "/blog/final-exam-study-plan", "destination": "/guides/final-exam-study-plan.html" },
     { "source": "/blog/ai-in-research", "destination": "/guides/ai-in-research.html" },
     { "source": "/blog/ai-detectors-writing-voice", "destination": "/guides/ai-detectors-writing-voice.html" },

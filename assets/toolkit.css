@@ -1,0 +1,22 @@
+main{max-width:1040px}
+.hero{padding:32px 32% 32px 32px;box-shadow:inset 0 2px white,0 5px #c7c1ef,0 14px 32px #40317116;background-size:auto 94%,cover}
+h1{font:750 clamp(30px,4vw,46px)/1.1 system-ui;letter-spacing:-.045em}
+.deck,.lab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:28px 0}
+.deck a,form,.answer{border:1px solid #dedff3;background:#fff;border-radius:22px;box-shadow:inset 0 2px white,0 4px #e1e1f4,0 12px 24px #361f7d0c;padding:22px;min-width:0}
+.deck a{display:flex;align-items:center;gap:18px;text-decoration:none;color:#192946;transition:transform .18s}
+.deck a:hover{transform:translateY(-3px);border-color:#877ae1}
+.deck strong{display:block;font-size:18px;line-height:1.25;margin-bottom:7px}
+.deck span,.hint{font:15px/1.5 system-ui;color:#425370}
+.art{display:block;width:78px;aspect-ratio:1;flex:none;background:url(sidebar-art.webp) var(--pos)/300% 300% no-repeat;filter:drop-shadow(0 5px 4px #24284d22)}
+.lab{grid-template-columns:1.15fr 1fr;align-items:start}
+.answer{background:linear-gradient(145deg,#f5f3ff,#ebfaf8);position:sticky;top:16px}
+.answer .art{float:right;margin:-10px 0 0}
+label{display:block;font-size:14px;font-weight:700;margin-bottom:14px}
+textarea,input{display:block;box-sizing:border-box;min-width:0;width:100%;padding:12px;margin-top:4px;border-radius:12px;border:1px solid #ccd3e3;box-shadow:inset 0 2px 5px #2739680c;background:#f8f9fe;font:16px/1.45 system-ui;color:#192946;resize:vertical}
+button{background:white;border:1px solid #d9d6eb;color:#42378d;cursor:pointer;padding:12px 16px;font:bold 14px system-ui;border-radius:14px;margin:4px 3px;box-shadow:0 3px #d7d4ee}
+button[type=submit]{background:linear-gradient(#7359dc,#5036ab);color:white;box-shadow:0 4px #382780}
+button:active{transform:translateY(2px)}
+#result{white-space:pre-wrap;clear:both;overflow-wrap:anywhere;max-height:45vh;overflow:auto;padding:14px 0;font-size:18px}
+#error{color:#932b52;font-size:15px}
+@media(max-width:760px){.lab,.deck{grid-template-columns:1fr}.hero{padding:20px}.deck a{padding:16px;gap:12px}.art{width:56px}.answer{position:static}}
+@media(prefers-reduced-motion:reduce){.deck a:hover{transform:none}}

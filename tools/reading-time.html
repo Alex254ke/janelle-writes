@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reading time calculator | Janelle Writes</title>
+<meta name="description" content="Estimate silent reading or presentation time using your own reading pace.">
+<link rel="canonical" href="https://www.janellewrites.it.com/tools/reading-time">
+<link rel="stylesheet" href="/assets/guides.css"><link rel="stylesheet" href="/assets/toolkit.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Reading time calculator","url":"https://www.janellewrites.it.com/tools/reading-time","description":"Estimate silent reading or presentation time using your own reading pace.","applicationCategory":"EducationalApplication","operatingSystem":"Any","isAccessibleForFree":true}</script>
+</head><body><header><a class="brand" href="/">Janelle <em>Writes!</em></a><nav><a href="/tools">Free tools</a><a href="/blog">Writing guides</a></nav></header>
+<main><small><a href="/tools">← All tools</a></small><h1>Reading time calculator</h1><p>Estimate silent reading or presentation time using your own reading pace.</p>
+<div class="lab"><form id="calculator" data-tool="reading-time" autocomplete="off">
+<label>Draft text<textarea rows="7" placeholder="Paste or type here" required></textarea></label>
+<label>Words per minute<input type="number" step="1" min="0.000001" required placeholder="220" value="220"></label>
+<button type="submit">Calculate</button><button type="button" id="sample">Try example</button><button type="reset">Clear</button>
+<noscript>Enable JavaScript to calculate locally.</noscript></form>
+<section class="answer"><b class="art" aria-hidden="true" style="--pos:100% 50%"></b><small>Result</small><div id="result" role="status" tabindex="0">Your result will appear here.</div>
+<div id="actions" hidden><button id="copy">Copy text</button><button id="save">Save .txt</button></div><p id="error" role="alert"></p>
+<p class="hint">Time a one-minute sample and count the words you finished. Use that pace for a better estimate. Allow extra time for questions.</p><a href="/blog/ai-detectors-writing-voice">Read the related guide →</a></section></div>
+<p class="hint">Calculated in this tab. Save your result before leaving. </p>
+<script type="module" src="/assets/toolkit.js"></script></main><footer><a href="/">Home</a><a href="/tools">All tools</a><a href="/blog">Blog &amp; templates</a></footer></body></html>
