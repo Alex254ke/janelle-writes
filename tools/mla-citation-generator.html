@@ -1,13 +1,30 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MLA 9 citation generator | Janelle Writes</title>
-<meta name="description" content="Create a Works Cited entry and an author–page citation for a single-author print book.">
+<meta name="description" content="Paste a webpage URL or journal DOI for MLA 9 citations, or enter a print book manually.">
 <link rel="canonical" href="https://www.janellewrites.it.com/tools/mla-citation-generator">
 <link rel="stylesheet" href="/assets/guides.css"><link rel="stylesheet" href="/assets/toolkit.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"MLA 9 citation generator","url":"https://www.janellewrites.it.com/tools/mla-citation-generator","description":"Create a Works Cited entry and an author–page citation for a single-author print book.","applicationCategory":"EducationalApplication","operatingSystem":"Any","isAccessibleForFree":true}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"MLA 9 citation generator","url":"https://www.janellewrites.it.com/tools/mla-citation-generator","description":"Paste a webpage URL or journal DOI for MLA 9 citations, or enter a print book manually.","applicationCategory":"EducationalApplication","operatingSystem":"Any","isAccessibleForFree":true}</script>
 </head><body><header><a class="brand" href="/">Janelle <em>Writes!</em></a><nav><a href="/tools">Free tools</a><a href="/blog">Writing guides</a></nav></header>
-<main><small><a href="/tools">← All tools</a></small><h1>MLA 9 citation generator</h1><p>Create a Works Cited entry and an author–page citation for a single-author print book.</p>
-<div class="lab"><form id="calculator" data-tool="mla-citation-generator" autocomplete="off">
+<main><small><a href="/tools">← All tools</a></small><h1>MLA 9 citation generator</h1><p>Paste a webpage URL or journal DOI for MLA 9 citations, or enter a print book manually.</p>
+<label class="source-mode">Source type<select id="mode"><option value="web">Webpage or journal DOI</option><option value="book">Print book · manual</option></select></label>
+<div class="lab"><div><form id="online" autocomplete="off">
+<label for="source">Public link or DOI</label>
+<input id="source" maxlength="2048" inputmode="url" autocapitalize="off" placeholder="https://… or 10.1038/…" spellcheck="false">
+<p class="hint">Public sources only. Your link is sent to our server for lookup. Don’t paste private or signed links.</p>
+<button type="submit" id="lookup">Find citation</button><button type="button" id="try-link">Try DOI</button><button type="button" id="clear-link">Clear</button>
+<p id="lookup-status" role="status"></p>
+<details id="details"><summary>Review or enter source details</summary>
+<label>Format<select name="kind"><option value="web">Webpage</option><option value="journal">Journal article</option></select></label>
+<label>Title<input name="title"></label>
+<label>Author names · one per line<textarea name="authors" rows="3" placeholder="Surname, Given names&#10;=Organisation name"></textarea></label>
+<p class="hint">Use = before an organisation name. Leave unknown authors blank.</p>
+<label>Publication date (YYYY or YYYY-MM-DD)<input name="date"></label>
+<label>Website or journal<input name="site"></label>
+<div id="journal" hidden><label>Volume<input name="volume"></label><label>Issue<input name="issue"></label><label>Pages<input name="pages"></label></div>
+<label>Public HTTPS URL<input name="url" type="url"></label>
+<p class="hint">Edits update the result automatically. Include a title and HTTPS URL.</p>
+</details></form><form hidden id="calculator" data-tool="mla-citation-generator" autocomplete="off">
 <label>Surname<input type="text"  required placeholder="Achebe" ></label>
 <label>Given names<input type="text"  required placeholder="Chinua" ></label>
 <label>Publication year<input type="text"  required placeholder="1994" ></label>
@@ -15,9 +32,9 @@
 <label>Publisher<input type="text"  required placeholder="Anchor Books" ></label>
 <label>Page (optional)<input type="text"   placeholder="3" ></label>
 <button type="submit">Create citation</button><button type="button" id="sample">Try example</button><button type="reset">Clear</button>
-<noscript>Enable JavaScript to calculate locally.</noscript></form>
+<noscript>Enable JavaScript to calculate locally.</noscript></form></div>
 <section class="answer"><b class="art" aria-hidden="true" style="--pos:0% 0%"></b><small>Result</small><div id="result" role="status" tabindex="0">Your result will appear here.</div>
 <div id="actions" hidden><button id="copy">Copy text</button><button id="save">Save .txt</button></div><p id="error" role="alert"></p>
-<p class="hint">Enter the title in title case and a page number without “p.”. Omit the page for a whole-book reference.</p><a href="/blog/mla-9">Read the related guide →</a></section></div>
-<p class="hint">Calculated in this tab. Save your result before leaving. Plain text exports omit italics. Check your title, punctuation and edition before submitting.</p>
-<script type="module" src="/assets/toolkit.js"></script></main><footer><a href="/">Home</a><a href="/tools">All tools</a><a href="/blog">Blog &amp; templates</a></footer></body></html>
+<p id="book-tip" class="hint">Enter the title in title case and a page number without “p.”. Omit the page for a whole-book reference.</p><a href="/blog/mla-9">Read the related guide →</a></section></div>
+<p class="hint">Save your result before leaving. Plain text exports omit italics. Check your title, punctuation and edition before submitting.</p>
+<script type="module" src="/assets/toolkit.js?v=2"></script></main><footer><a href="/">Home</a><a href="/tools">All tools</a><a href="/blog">Blog &amp; templates</a></footer></body></html>

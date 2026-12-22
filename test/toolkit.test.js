@@ -7,7 +7,7 @@ const expected=['Achebe, C. (1994). Things fall apart. Anchor Books.', 'New York
 const now=new Date(2026,11,30);
 for(const [i,id] of ids.entries())test(id+' form and example',()=>{
  const html=readFileSync('tools/'+id+'.html','utf8');
- assert.equal(html.match(/<label>/g).length,labels(id).length);
+ assert.equal(html.split('id="calculator"')[1].match(/<label>/g).length,labels(id).length);
  for(const field of html.matchAll(/step="1" min="([^"]+)"/g))assert.ok(Number.isInteger(+field[1]));
  assert.ok(html.includes('data-tool="'+id+'"'));
  assert.ok(readFileSync('tools/tools.html','utf8').includes('/tools/'+id+'"'));

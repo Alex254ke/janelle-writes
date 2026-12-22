@@ -1,3 +1,10 @@
+.source-mode{max-width:460px}
+.source-mode select,#online select{display:block;width:100%;padding:12px;background:white;color:#243451;font:16px system-ui;border-radius:12px;border:1px solid #bcc3de}
+#online summary{cursor:pointer;color:#49329b;font-weight:bold;padding:12px 0}
+#online details{margin-top:15px;border-top:1px solid #dfe2ef}
+#lookup-status{font-size:15px;color:#175b56}
+#online button:disabled{opacity:.65}
+#result{max-width:100%}
 main{max-width:1040px}
 .hero{padding:32px 32% 32px 32px;box-shadow:inset 0 2px white,0 5px #c7c1ef,0 14px 32px #40317116;background-size:auto 94%,cover}
 h1{font:750 clamp(30px,4vw,46px)/1.1 system-ui;letter-spacing:-.045em}

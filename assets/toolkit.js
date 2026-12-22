@@ -2,6 +2,7 @@ import {compute,sample} from './tool-math.js';
 const form=document.querySelector('#calculator');
 if(form){
  const id=form.dataset.tool,inputs=[...form.querySelectorAll('input,textarea')];
+ if(document.querySelector('#online'))import('./cite-link.js').then(m=>m.init(id));
  const result=document.querySelector('#result'),actions=document.querySelector('#actions'),error=document.querySelector('#error');
  function clear(){
    result.textContent='Your result will appear here.';
