@@ -1,5 +1,16 @@
 {
   "rewrites": [
+    { "source": "/blog/final-exam-study-plan", "destination": "/guides/final-exam-study-plan.html" },
+    { "source": "/blog/ai-in-research", "destination": "/guides/ai-in-research.html" },
+    { "source": "/blog/ai-detectors-writing-voice", "destination": "/guides/ai-detectors-writing-voice.html" },
+    { "source": "/blog/apa-7", "destination": "/guides/apa-7.html" },
+    { "source": "/blog/harvard", "destination": "/guides/harvard.html" },
+    { "source": "/blog/mla-9", "destination": "/guides/mla-9.html" },
+    { "source": "/blog/chicago", "destination": "/guides/chicago.html" },
+    { "source": "/blog/ieee", "destination": "/guides/ieee.html" },
+    { "source": "/blog/vancouver", "destination": "/guides/vancouver.html" },
+    { "source": "/blog/ama", "destination": "/guides/ama.html" },
+    { "source": "/blog/oscola", "destination": "/guides/oscola.html" },
     { "source": "/blog", "destination": "/guides/blog.html" },
     { "source": "/blog/apa-vs-harvard", "destination": "/guides/apa-vs-harvard.html" },
     { "source": "/blog/postgraduate-research-proposal", "destination": "/guides/postgraduate-research-proposal.html" },

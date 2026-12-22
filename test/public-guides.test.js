@@ -18,6 +18,14 @@ test('public sitemap covers static routes, unique metadata and working internal 
     JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1]);
     if(path==='/') continue;
     assert.equal(html.match(/<h1>/g).length,1);
+    assert.match(html, /<img class="cover"/);
+    for (const [,asset] of html.matchAll(/<img [^>]*src="\/([^"]+)"/g)) {
+      assert.equal(read(asset).readUInt16BE(0),0xffd8);
+    }
+    if (path.startsWith('/blog/')) {
+      assert.ok(get('guides/blog.html').includes('href="'+path+'"'));
+      assert.doesNotMatch(html,/Water in a changing city|>undefined</);
+    }
     for(const [,link] of html.matchAll(/href="(\/[^"]*)"/g)){
       const target = link.split('#')[0];
       if(!paths.has(target)) assert.ok(get(target.slice(1)).length);
