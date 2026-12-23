@@ -2197,6 +2197,23 @@ body.dark-mode .public-rating-review {
 }
 body.dark-mode .public-rating-review small,
 body.dark-mode .public-rating-mini { color:#b8ccca; }
+.profile-reviews { margin-top:8px; text-align:left; overflow-wrap:anywhere; }
+.profile-reviews > summary {
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  min-height:44px; padding:6px 12px; cursor:pointer; list-style:none;
+  background:#edf8f6; color:#12655e; border:1px solid #b8ddd7;
+  border-radius:12px; font-size:13px; font-weight:700;
+}
+.profile-reviews > summary::-webkit-details-marker { display:none; }
+.profile-reviews > summary::after {
+  content:''; width:7px; height:7px; border:solid currentColor;
+  border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg);
+}
+.profile-reviews[open] > summary::after { transform:translateY(2px) rotate(225deg); }
+.profile-reviews:not([open]) .hide-reviews,
+.profile-reviews[open] .view-reviews { display:none; }
+.profile-reviews > summary:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+body.dark-mode .profile-reviews > summary { background:#153537; color:#a1f3e6; border-color:#366462; }
 
 
 /* ── READ-ONLY PARTNER PROFILE VIEW ─────────────────── */
@@ -20251,8 +20268,10 @@ function profileFeedback(email, type, summary) {
   const comments = reviews.filter(r => typeof r.comment === 'string' && r.comment.trim())
     .sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0));
   if (!comments.length) return aggregate;
-  return aggregate + '<section aria-label="Written feedback" style="overflow-wrap:anywhere"><strong>Written feedback from visible orders</strong>' +
-    comments.map(r=>`<div class="public-rating-review"><small>${ratingStars(r.score)}</small>“${escHTML(sanitizePublicContactText(r.comment))}”</div>`).join('') + '</section>';
+  return aggregate + `<details class="profile-reviews">
+    <summary><span class="view-reviews">View reviews (${comments.length})</span><span class="hide-reviews">Hide reviews</span></summary>
+    ${comments.map(r=>`<div class="public-rating-review"><small>${ratingStars(r.score)}</small>“${escHTML(sanitizePublicContactText(r.comment))}”</div>`).join('')}
+  </details>`;
 }
 
 function renderPartnerProfileCard(profile, user, fallbackName = '') {

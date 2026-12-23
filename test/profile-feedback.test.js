@@ -25,14 +25,18 @@ test('profile summary retains written reviews only for permitted completed work'
   runInNewContext(source,ctx);
   const panel=ctx.profileFeedback(writer,'writer',{count:7,average:4.5});
   assert.match(panel,/7 completed-order ratings/);
+  assert.match(panel,/7 completed-order ratings[\s\S]*<details class="profile-reviews">\s*<summary>.*View reviews \(1\).*Hide reviews.*<\/summary>\s*<div class="public-rating-review">/);
+  assert.doesNotMatch(ctx.profileFeedback('unknown@example.test','writer',{count:1,average:5}),/<details/);
   assert.match(panel,/Prompt &lt;b&gt;test&lt;\/b&gt; \[contact hidden\]/);
   assert.equal(panel.match(/Prompt/g).length,1);
   assert.doesNotMatch(panel,/Other order|Clear brief|@/);
   ctx.jwRenderOwnReputation();
   assert.match(target.innerHTML,/Clear brief/);
+  assert.match(target.innerHTML,/View reviews \(1\)/);
   ctx.currentUser={email:writer,role:'writer'};
   ctx.jwRenderOwnReputation();
   assert.match(target.innerHTML,/Other order/);
+  assert.match(target.innerHTML,/View reviews \(2\)/);
   ctx.currentUser={email:'admin@example.test',role:'admin'};
   ctx.jwRenderOwnReputation();
   assert.equal(target.textContent,'');
