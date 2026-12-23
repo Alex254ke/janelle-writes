@@ -1,0 +1,49 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8').replaceAll('\r','');
+const methods=['sameEmail','ratingStars','escHTML','sanitizePublicContactText','publicRatingPanelForSummary','profileFeedback','jwRenderOwnReputation'];
+const source=html.slice(html.indexOf('const JW_CONTACT_PATTERNS'),html.indexOf('function fileExtension'))+
+  methods.map(name=>{
+    const pos=html.indexOf('function '+name+'(');
+    assert.ok(pos>0);
+    return html.slice(pos,html.indexOf('\n}',pos)+2);
+  }).join('\n');
+
+test('profile summary retains written reviews only for permitted completed work',()=>{
+  const writer='writer@example.test',owner='owner@example.test';
+  const row={status:'completed',posted_by:owner,taken_by:writer,ratings:{
+    writer_by_employer:{score:5,comment:'Prompt <b>test</b> contact@example.test',for_email:writer},
+    employer_by_writer:{score:4,comment:'Clear brief',for_email:owner}
+  }};
+  const target={};
+  const ctx={currentUser:{email:owner,role:'employer'},isJwAdmin:()=>ctx.currentUser.role==='admin',
+    document:{getElementById:()=>target},tasks:[row,{...row,status:'assigned'},{...row,duplicate_of:'original'},
+      {...row,posted_by:'another@example.test',ratings:{writer_by_employer:{score:3,comment:'Other order',for_email:writer}}}]};
+  runInNewContext(source,ctx);
+  const panel=ctx.profileFeedback(writer,'writer',{count:7,average:4.5});
+  assert.match(panel,/7 completed-order ratings/);
+  assert.match(panel,/Prompt &lt;b&gt;test&lt;\/b&gt; \[contact hidden\]/);
+  assert.equal(panel.match(/Prompt/g).length,1);
+  assert.doesNotMatch(panel,/Other order|Clear brief|@/);
+  ctx.jwRenderOwnReputation();
+  assert.match(target.innerHTML,/Clear brief/);
+  ctx.currentUser={email:writer,role:'writer'};
+  ctx.jwRenderOwnReputation();
+  assert.match(target.innerHTML,/Other order/);
+  ctx.currentUser={email:'admin@example.test',role:'admin'};
+  ctx.jwRenderOwnReputation();
+  assert.equal(target.textContent,'');
+  assert.match(ctx.profileFeedback(writer,'writer'),/Prompt/);
+});
+
+test('only the verified unpaid student fixture is non-billable',()=>{
+  const src=readFileSync(new URL('../assets/operations.js',import.meta.url),'utf8');
+  const training=runInNewContext(src+';opsTrainingOrder');
+  const row={id:'JW-QA-20261112-S01',payment:'unpaid',student_order:true,subject:'QA TEST ONLY — student workflow review'};
+  assert.equal(training(row),true);
+  for(const patch of [{payment:'paid'},{subject:'Real order'},{student_order:false},{id:'JW-QA-20261112-S02'}])
+    assert.equal(training({...row,...patch}),false);
+});

@@ -14782,7 +14782,7 @@ body.dark-mode .jw-live-indicator {
 </aside>
 
 <link rel="stylesheet" href="/assets/operations.css">
-<script src="/assets/operations.js?v=4"></script>
+<script src="/assets/operations.js?v=5"></script>
 <link rel="stylesheet" href="/assets/inbox-alerts.css?v=chat3">
 <script src="/assets/inbox-alerts.js"></script>
 <link rel="stylesheet" href="/assets/bid-chat.css">
@@ -20087,7 +20087,7 @@ function updateProfilePreview() {
   const title = profile.title || roleTitle(currentUser?.role);
   document.getElementById('profile-preview-name').textContent = name;
   document.getElementById('profile-preview-title').textContent = title;
-  document.getElementById('profile-preview-role').textContent = currentUser?.role === 'student' ? 'Student Profile' : (currentUser?.role === 'writer' ? 'Writer Profile' : 'Employer Profile');
+  document.getElementById('profile-preview-role').textContent = isJwAdmin() ? 'Admin Profile' : currentUser?.role === 'student' ? 'Student Profile' : currentUser?.role === 'writer' ? 'Writer Profile' : 'Employer Profile';
   document.getElementById('profile-preview-bio').textContent = profile.bio || 'Add a short bio so other users can quickly understand who you are, what you do, and how you work.';
   setAvatarBox('profile-avatar-large', profile, name);
   setAvatarBox('profile-mini-avatar', profile, name);
@@ -20231,12 +20231,36 @@ function jwBidWriterRatingPanel(email) {
   return `<div data-jw-bid-rating-panel="${esc(key)}">${content}</div>`;
 }
 
+function profileFeedback(email, type, summary) {
+  // Aggregate scores are public. Only show comments from completed orders
+  // already available to this participant or administrator.
+  const key = type === 'writer' ? 'writer_by_employer' : 'employer_by_writer';
+  const reviews = [];
+  for (const task of tasks) {
+    if (task.status !== 'completed' || task.duplicate_of) continue;
+    if (!isJwAdmin() && ![task.posted_by, task.taken_by].some(e => e && sameEmail(e, currentUser.email))) continue;
+    if (!sameEmail(type === 'writer' ? task.taken_by : task.posted_by, email)) continue;
+    const ratings = typeof task.ratings === 'string' ? safeParseJSON(task.ratings, {}) : task.ratings;
+    const review = ratings?.[key];
+    if (!review || !sameEmail(review.for_email, email) || ![1,2,3,4,5].includes(Number(review.score))) continue;
+    reviews.push(review);
+  }
+  const aggregate = publicRatingPanelForSummary(summary, type) || publicRatingPanelForSummary({
+    count:reviews.length, average:reviews.reduce((sum,r)=>sum+Number(r.score),0)/(reviews.length || 1)
+  }, type) || '<span class="public-rating-mini">No ratings yet</span>';
+  const comments = reviews.filter(r => typeof r.comment === 'string' && r.comment.trim())
+    .sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0));
+  if (!comments.length) return aggregate;
+  return aggregate + '<section aria-label="Written feedback" style="overflow-wrap:anywhere"><strong>Written feedback from visible orders</strong>' +
+    comments.map(r=>`<div class="public-rating-review"><small>${ratingStars(r.score)}</small>“${escHTML(sanitizePublicContactText(r.comment))}”</div>`).join('') + '</section>';
+}
+
 function renderPartnerProfileCard(profile, user, fallbackName = '') {
   profile = normalizeProfile(profile);
   const name = sanitizePublicContactText(profile.name || user?.name || fallbackName || user?.email || 'Writer');
   const email = user?.email || '';
   const title = sanitizePublicContactText(profile.title || 'Academic Writer');
-  const rating = publicRatingPanelForSummary(profile.rating_summary, 'writer') || publicRatingPanelForUser(email, 'writer', { limit: 3 });
+  const rating = profileFeedback(email, 'writer', profile.rating_summary);
   const portfolio = isJwAdmin() && profile.portfolio ? `<a href="${esc(profile.portfolio)}" target="_blank" rel="noopener" style="color:var(--teal);word-break:break-all;">${esc(profile.portfolio)}</a>` : '<span style="color:var(--muted);font-weight:600;">Kept private</span>';
 
   return `
@@ -20912,8 +20936,11 @@ if (typeof closeModal === 'function' && !window.__jwCloseModalRatingPatch) {
 }
 
 function refreshLiveRatingViews(updatedTaskId) {
+  const writer = getTaskById(updatedTaskId)?.taken_by;
+  if (writer) _jwPublicWriterProfileCache.delete(String(writer).trim().toLowerCase());
   const activePage = document.querySelector('.page.active');
   const pid = activePage?.id || '';
+  if (pid === 'page-profile') jwRenderOwnReputation();
 
   if (pid === 'page-writer-tasks') renderWriterTasks();
   if (pid === 'page-writer-available') renderAvailableOrders();
@@ -22840,10 +22867,12 @@ function adminStudentOrders() {
 }
 
 function adminStudentOrderAmount(t) {
+  if (opsTrainingOrder(t)) return 'QA · Not billable';
   return studentTaskAmountText(t);
 }
 
 function adminStudentOrderRate(t) {
+  if (opsTrainingOrder(t)) return '—';
   return studentTaskRateText(t);
 }
 
@@ -22895,8 +22924,8 @@ function renderAdminStudentOrdersPage() {
                 <td>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;">
                     <button class="btn btn-outline btn-sm" onclick="adminOpenStudentOrderMessages('${esc(t.id)}')">Messages</button>
-                    <button class="btn btn-success btn-sm" onclick="adminOverrideTask('${esc(t.id)}','payment','paid')">Mark Paid</button>
-                    <button class="btn btn-outline btn-sm" onclick="adminOverrideTask('${esc(t.id)}','status','completed')">Complete</button>
+                    ${opsTrainingOrder(t) ? '' : `<button class="btn btn-success btn-sm" onclick="adminOverrideTask('${esc(t.id)}','payment','paid')">Mark Paid</button>
+                    <button class="btn btn-outline btn-sm" onclick="adminOverrideTask('${esc(t.id)}','status','completed')">Complete</button>`}
                   </div>
                 </td>
               </tr>`;
@@ -25866,6 +25895,7 @@ openWriterProfileModal = async function(email, fallbackName = '') {
   modal.classList.add('open');
 
   const request = ++writerProfileRequest;
+  _jwPublicWriterProfileCache.delete(String(email).trim().toLowerCase());
   const result = await getPublicWriterProfileSafe(email, fallbackName);
   if (request !== writerProfileRequest || !modal.classList.contains('open')) return;
   const user = { email: result?.email || email, name: result?.name || fallbackName || email };
@@ -35009,6 +35039,7 @@ adminOverrideTask = function(id, field, value) {
   if (!allowed.includes(field)) return notify('This override is not allowed.');
   const task = getTaskById(id);
   if (!task) return notify('Order not found.');
+  if (opsTrainingOrder(task)) return notify('Non-billable QA record. No payment or completion changes allowed.');
   if (isCancelledTask(task) && (field === 'payment' || value === 'completed')) {
     return notify('Cancelled orders cannot be marked paid or completed.');
   }
@@ -35677,8 +35708,9 @@ if (typeof window.renderTaskDetailsPage === 'function' && !window.renderTaskDeta
 function jwRenderOwnReputation() {
   const target = document.getElementById('profile-reputation');
   if (!target || !currentUser?.email) return;
+  if (isJwAdmin()) { target.textContent = ''; return; }
   const type = currentUser.role === 'writer' ? 'writer' : 'employer';
-  target.innerHTML = publicRatingPanelForUser(currentUser.email, type, { compact:true });
+  target.innerHTML = profileFeedback(currentUser.email, type);
 }
 
 if (typeof renderProfilePage === 'function' && !renderProfilePage.__jwReputation) {

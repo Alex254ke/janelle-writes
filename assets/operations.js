@@ -6,6 +6,13 @@ async function jwCheckoutRequest(body){
   },body:JSON.stringify(body)});
 }
 const opsMoney=(n,currency='KES')=>n==null?'Check quote':currency+' '+Number(n).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});
+// Legacy zero-quote fixture verified in Student Orders. Never infer test
+// status from a user-editable title, a missing price or a general QA prefix.
+function opsTrainingOrder(t){
+  return t?.id==='JW-QA-20261112-S01' && t.payment==='unpaid' &&
+    (t.student_order || t.order_type==='international_student') &&
+    t.subject==='QA TEST ONLY — student workflow review';
+}
 function opsCharges(rows){
   const sums=new Map();
   let missing=0;
@@ -137,6 +144,8 @@ async function jwOperations(page){
       const pairs=new Map();
       orders.forEach((t,i)=>{
         t.i=i;
+        t.training=opsTrainingOrder(t)&&!prices.has(t.id)&&!paid.has(t.id)&&!online.has(t.id);
+        if(t.training)return;
         const student=t.student_order||t.order_type==='international_student';
         const quote=student&&admin?prices.get(t.id):null;
         t.currency=quote?.currency_code||'KES';
@@ -156,7 +165,10 @@ async function jwOperations(page){
       });
       const modes={'All orders':()=>true,'Unpaid':t=>t.payment==='unpaid','Till review':t=>t.payment==='pending_review',
         'Paid orders':t=>t.payment==='paid','Writer due':t=>t.due,'Check historical payouts':t=>t.legacy,'Writer settled':t=>t.settled,'Partner invoices':()=>true};
-      if(admin)modes['Completed · unpaid and unassigned']=needsOrderRecordReview;
+      if(admin){
+        modes['Completed · unpaid and unassigned']=needsOrderRecordReview;
+        modes['QA records (non-billable)']=t=>t.training;
+      }
       if(!admin)filter.hidden=true;
       filter.innerHTML=Object.keys(modes).map(k=>'<option>'+k+'</option>').join('');
       if(!admin)filter.value='Partner invoices';
@@ -189,15 +201,17 @@ async function jwOperations(page){
         d.showModal();
       }
       draw=()=>{
-        const rows=orders.filter(t=>match([t.id,t.label,t.subject,admin?t.posted_by+' '+t.taken_by:''].join(' ')));
+        const training=admin&&filter.value==='QA records (non-billable)';
+        const rows=orders.filter(t=>!t.training&&match([t.id,t.label,t.subject,admin?t.posted_by+' '+t.taken_by:''].join(' ')));
         out.innerHTML=admin?`<div class="ops-grid">${['Unpaid','Till review','Paid orders','Writer due'].map(k=>{
           const group=rows.filter(modes[k]);
           return `<button data-mode="${k}" class="${filter.value===k?'on':''}">${k} · ${group.length}<strong>${k==='Writer due'?opsMoney(total(group,'net')):opsCharges(group)}</strong></button>`
         }).join('')}</div>`:'';
         const grouped=filter.value==='Partner invoices';
-        const items=grouped?[...new Set(rows.map(t=>t.pair).filter(Boolean))]:rows.filter(modes[filter.value]);
+        const items=training?orders.filter(t=>t.training&&match(t.id+' '+t.subject)):grouped?[...new Set(rows.map(t=>t.pair).filter(Boolean))]:rows.filter(modes[filter.value]);
         list(items,t=>grouped?`<article><div><b>${esc(t.label)}</b><small>INV-${esc(t.id)} · ${t.rows.length} orders</small></div>
           <button data-invoice="${t.rows[0].i}">View invoice</button></article>`:
+          training?`<article><div><b>${esc(t.id)}</b><small>${esc(t.subject)} · QA only · Not billable</small></div></article>`:
           `<article><div><b>${esc(t.id)}</b><small>${esc(t.label)} · ${esc(t.status)}</small>
           ${admin&&needsOrderRecordReview(t)?'<small class="record-check">Check assignment and payment history</small>':''}</div>
           <div>${opsMoney(t.charge,t.currency)}<small>${esc(t.payment)} · ${online.has(t.id)?'Pesapal':esc(t.mpesa_code||'')}</small></div>
