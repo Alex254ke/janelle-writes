@@ -55,6 +55,8 @@ test('revision instructions are escaped, participant-only and hidden after resub
   ctx.currentUser.email='c';
   assert.equal(ctx.taskRevisionNotice(row),'');
   assert.match(html,/\$\{taskRevisionNotice\(t\)\}/);
+  assert.ok(html.includes('+taskRevisionNotice(t)+partner(t)+'), 'live full-page renderer includes instructions');
+  assert.ok(html.lastIndexOf('<script>',pos)>html.lastIndexOf('<script type="module">',pos), 'both renderers can reach the shared helper');
 });
 
 test('only the verified unpaid student fixture is non-billable',()=>{
