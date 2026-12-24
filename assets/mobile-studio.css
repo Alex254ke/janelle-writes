@@ -236,7 +236,11 @@ body.dark-mode #app-shell {
     height:100dvh; max-height:100dvh; min-height:0; border:0; border-radius:0; margin:0;
     padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom);
   }
-  #app-shell #page-message-room .message-room-head { background:var(--depth-surface); gap:8px }
+  #app-shell #page-message-room .message-room-head {
+    background:linear-gradient(120deg,#172d48,#393079); gap:8px;
+    grid-template-columns:44px 42px minmax(0,1fr) 44px;
+  }
+  #app-shell #page-message-room .message-room-head .message-room-sub { color:#e1e6ff }
   #app-shell #page-message-room .jw-room-header-button { min-width:44px; min-height:44px }
   #app-shell #page-message-room .message-room-summary { display:none }
   #app-shell #page-message-room .message-room-composer {
