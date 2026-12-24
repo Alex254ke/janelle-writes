@@ -31462,6 +31462,8 @@ renderWriterBidsPage = function() {
 };
 
 function jwWriterTaskRow(t) {
+  const canRateOwner = t.status === 'completed' && currentUser?.role === 'writer' &&
+    !!currentUser.email && sameEmail(currentUser.email,t.taken_by) && !!t.posted_by && !t.duplicate_of;
   const group = jwWriterTaskStatusGroup(t);
   const completedNote = group === 'completed'
     ? `<span class="writer-task-completed-note">✓ Submitted / Completed</span>`
@@ -31489,6 +31491,7 @@ function jwWriterTaskRow(t) {
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-outline btn-sm" onclick="event.stopPropagation();openTaskDetailsPage('${escJS(t.id)}', { returnPage: 'writer-tasks' })">View</button>
           ${canSubmit ? `<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openWriterSubmitForTask('${escJS(t.id)}')">Submit</button>` : ''}
+          ${canRateOwner ? `<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openRatingModal('${escJS(t.id)}','employer')">${getTaskRatings(t).employer_by_writer?.score ? 'Edit Rating' : 'Rate Employer'}</button>` : ''}
           ${!hasOpenDispute(t) ? `<button class="btn btn-warn btn-sm" onclick="event.stopPropagation();openDisputeModal('${escJS(t.id)}')">Dispute</button>` : `<button class="btn btn-outline btn-sm" onclick="event.stopPropagation();navigate('disputes')">Dispute Open</button>`}
         </div>
       </td>

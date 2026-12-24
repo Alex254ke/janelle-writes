@@ -74,6 +74,18 @@ test('only new notifications for the open order trigger a fresh detail read',()=
   assert.equal(ctx._jwActiveTaskRevalidatedAt,0);
 });
 
+test('only assigned writers can rate a completed order from My Tasks',()=>{
+  const pos=html.indexOf('function jwWriterTaskRow(');
+  const ctx={currentUser:{role:'writer',email:'writer'},jwWriterTaskStatusGroup:()=>'completed',
+    escJS:String,esc:String,fmtDate:String,hasOpenDispute:()=>false,getTaskRatings:t=>t.ratings||{}};
+  runInNewContext(source+html.slice(pos,html.indexOf('\n}',pos)+2),ctx);
+  const row={id:'qa',taken_by:'writer',posted_by:'owner',status:'completed'};
+  assert.ok(ctx.jwWriterTaskRow(row).includes("openRatingModal('qa','employer')"));
+  assert.match(ctx.jwWriterTaskRow({...row,ratings:{employer_by_writer:{score:4}}}),/Edit Rating/);
+  for(const patch of [{status:'submitted'},{taken_by:'other'},{duplicate_of:'qa'}])
+    assert.doesNotMatch(ctx.jwWriterTaskRow({...row,...patch}),/openRatingModal/);
+});
+
 test('only the verified unpaid student fixture is non-billable',()=>{
   const src=readFileSync(new URL('../assets/operations.js',import.meta.url),'utf8');
   const training=runInNewContext(src+';opsTrainingOrder');
