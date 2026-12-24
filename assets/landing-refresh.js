@@ -57,19 +57,42 @@
   });
 
   // Add labels without replacing rows or handlers; the CSS changes only phones.
+  const compact = matchMedia('(max-width:900px)');
+  const original = '#page-emp-tasks,#page-writer-tasks,#page-writer-available,#page-writer-bids,#page-bid-requests';
   function labelOrderTables() {
-    document.querySelectorAll('#page-emp-tasks table, #page-writer-tasks table, #page-writer-available table, #page-writer-bids table, #page-bid-requests table').forEach(table => {
-      const headings = Array.from(table.querySelectorAll('thead th'), cell => cell.textContent.trim());
-      if (!headings.length) return;
+    const selector = compact.matches ? '#app-shell .page.active table' : `#app-shell :is(${original}) table`;
+    document.querySelectorAll(selector).forEach(table => {
+      if (table.closest('#invoice-print-area,dialog') || table.tHead?.rows.length !== 1) return;
+      const headings = Array.from(table.tHead.rows[0].cells, cell => cell.textContent.trim());
+      if (!headings.length || table.querySelector('thead [colspan], [rowspan]')) return;
       table.classList.add('mobile-order-table');
-      table.querySelectorAll('tbody tr').forEach(row => {
+      table.querySelectorAll(':scope > tbody > tr').forEach(row => {
         Array.from(row.cells).forEach((cell, index) => {
-          cell.dataset.mobileOrderLabel = cell.colSpan > 1 ? '' : (headings[index] || '');
+          const label = cell.colSpan > 1 ? '' : (headings[index] || '');
+          if (cell.dataset.mobileOrderLabel !== label) cell.dataset.mobileOrderLabel = label;
         });
       });
     });
   }
   labelOrderTables();
   const workspace = document.getElementById('app-shell');
-  if (workspace) new MutationObserver(labelOrderTables).observe(workspace, { childList:true, subtree:true });
+  let frame;
+  function scheduleLabels() {
+    if (frame || !matchMedia('(width < 1024px)').matches) return;
+    frame = requestAnimationFrame(() => { frame = null; labelOrderTables(); });
+  }
+  compact.addEventListener('change', () => {
+    if (!compact.matches) document.querySelectorAll('#app-shell table.mobile-order-table').forEach(table => {
+      if (!table.closest(original)) table.classList.remove('mobile-order-table');
+    });
+    scheduleLabels();
+  });
+  matchMedia('(width < 1024px)').addEventListener('change', scheduleLabels);
+  if (workspace) {
+    const observer = new MutationObserver(scheduleLabels);
+    workspace.querySelectorAll('.page').forEach(page => {
+      observer.observe(page, { attributes:true, attributeFilter:['class'] });
+    });
+    new MutationObserver(scheduleLabels).observe(workspace, { childList:true, subtree:true });
+  }
 })();

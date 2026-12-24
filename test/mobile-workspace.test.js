@@ -4,6 +4,31 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+test('mobile shortcuts respect each workspace and highlight dedicated chat rooms', () => {
+  const src = source('syncMobileTab','recoveryEmailTemplateHtml');
+  for (const [role,home,orders] of [
+    ['writer','writer-dashboard','writer-available'],['student','student-dashboard','emp-tasks'],
+    ['employer','emp-dashboard','emp-tasks'],['admin','admin-control','admin-all-orders']
+  ]) {
+    const nav = {};
+    const tabs = [home,orders,'messages'].map(mobilePage=>({
+      dataset:{mobilePage},classList:{toggle(){}},
+      setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}
+    }));
+    const context = {
+      currentUser:{role},isJwAdmin:()=>role==='admin',_currentPage:home,
+      document:{getElementById:()=>nav,querySelectorAll:()=>tabs},
+      setUnreadBadge(){},totalUnreadMessages:()=>0
+    };
+    vm.runInNewContext(src+';renderMobileAppNav()',context);
+    assert.ok(nav.innerHTML.includes('data-mobile-page="'+orders+'"'));
+    assert.equal(tabs[0]['aria-current'],'page');
+    context.syncMobileTab(role==='admin'?'admin-student-messages':'message-room');
+    assert.equal(tabs[0]['aria-current'],undefined);
+    assert.equal(tabs[2]['aria-current'],'page');
+  }
+});
+
 test('chat follows a panned keyboard viewport, preserves reading position and resets on blur', () => {
   const src=readFileSync(new URL('../assets/chat-viewport.js',import.meta.url),'utf8');
   const handlers={}, styles=new Map(), classes=new Set();

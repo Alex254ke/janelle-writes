@@ -13361,7 +13361,7 @@ body.dark-mode .jw-live-indicator {
   <!-- TOPBAR -->
   <div class="topbar">
     <div class="topbar-left">
-      <button class="mobile-menu-btn" onclick="openMobileMenu()">☰</button>
+      <button class="mobile-menu-btn" aria-label="Open workspace menu" onclick="openMobileMenu()">☰</button>
       <div class="topbar-title" id="page-title">Dashboard</div>
     </div>
     <div class="topbar-actions" id="topbar-actions"></div>
@@ -14439,7 +14439,8 @@ body.dark-mode .jw-live-indicator {
       <a href="https://instagram.com/Janelle_assignments" target="_blank" rel="noopener">Instagram</a>
       <a href="https://twitter.com/JW_Assignments" target="_blank" rel="noopener">X</a>
     </div>
-    <nav aria-label="Company and policies"><a href="/privacy-policy">Privacy Policy</a> <a href="/cookie-policy">Cookies</a> <a href="/terms">Terms</a> <a href="/academic-integrity">Academic Integrity</a> <a href="/about">About</a> <a href="/contact">Contact</a></nav>
+    <button type="button" class="policy-toggle" style="display:none" aria-expanded="false" aria-controls="workspace-policies" onclick="this.setAttribute('aria-expanded',this.getAttribute('aria-expanded')!=='true')">Company &amp; policies <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+    <nav id="workspace-policies" aria-label="Company and policies"><a href="/privacy-policy">Privacy Policy</a> <a href="/cookie-policy">Cookies</a> <a href="/terms">Terms</a> <a href="/academic-integrity">Academic Integrity</a> <a href="/about">About</a> <a href="/contact">Contact</a></nav>
     <div class="footer-rights">© 2026 Janelle Writes.</div>
   </footer>
 
@@ -17283,7 +17284,7 @@ function navigate(page, options = {}) {
   if (el) el.classList.add('active');
   document.getElementById('page-title').textContent = pageTitles[page] || 'Janelle Writes';
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === page));
-  document.querySelectorAll('#mobile-app-nav [data-mobile-page]').forEach(n => n.classList.toggle('active', n.dataset.mobilePage === page));
+  syncMobileTab(page);
   closeMobileMenu();
   if (currentUser && !options.skipHistory) setAppHistory(page, options.replaceHistory ? 'replace' : 'push');
 
@@ -21159,6 +21160,16 @@ function recoveryRedirectUrl() {
   return canonicalSiteBase();
 }
 
+function syncMobileTab(page) {
+  const chat = ['message-room','admin-student-messages'].includes(page);
+  document.querySelectorAll('#mobile-app-nav [data-mobile-page]').forEach(button => {
+    const active = button.dataset.mobilePage === (chat ? 'messages' : page);
+    button.classList.toggle('active', active);
+    if (active) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  });
+}
+
 function renderMobileAppNav() {
   const nav = document.getElementById('mobile-app-nav');
   if (!nav || !currentUser) return;
@@ -21171,7 +21182,7 @@ function renderMobileAppNav() {
 
   if (isJwAdmin()) {
     home = 'admin-control';
-    tasksPage = 'admin-student-orders';
+    tasksPage = 'admin-all-orders';
     tasksLabel = 'Orders';
     tasksIcon = 'clipboard-data';
     messagesAction = "navigate('admin-student-messages')";
@@ -21207,9 +21218,7 @@ function renderMobileAppNav() {
     </button>`;
 
   setUnreadBadge('mobile-msg-unread-badge', totalUnreadMessages());
-  nav.querySelectorAll('[data-mobile-page]').forEach(button => {
-    button.classList.toggle('active', button.dataset.mobilePage === _currentPage);
-  });
+  syncMobileTab(_currentPage);
 }
 
 function recoveryEmailTemplateHtml() {
@@ -35821,10 +35830,11 @@ if (document.readyState === 'loading') {
 }
 </script>
 
-<script src="assets/landing-refresh.js"></script>
+<script src="assets/landing-refresh.js?v=mobile2"></script>
 <script src="assets/employer-task-form.js"></script>
 <script type="module" src="assets/writer-bidding.js"></script>
 <link rel="stylesheet" href="/assets/record-pages.css">
 <script src="/assets/record-pages.js"></script>
+<link rel="stylesheet" href="/assets/mobile-studio.css" media="screen and (max-width:900px)">
 </body>
 </html>
