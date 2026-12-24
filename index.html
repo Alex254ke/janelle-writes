@@ -30006,6 +30006,17 @@ async function jwLoadNotificationsFromSupabase() {
   return recipient===jwUserKey()?rows.map(jwNormalizeNotificationRow).filter(Boolean):[];
 }
 
+function jwRefreshNotifiedOrder(rows, known) {
+  if (!jwTaskDetailIsOpen() || jwLinkedOrder?.state === 'loading') return;
+  const id = jwActiveTaskDetailId();
+  if (!id || !rows.some(n => n?.taskId === id && n.unread &&
+      !known.some(old => (n.id && old.id === n.id) || (n.key && old.key === n.key)))) return;
+  // A notification can arrive before (or instead of) the task change event.
+  // Bypass only the recent-read cooldown; keep account and navigation checks.
+  _jwActiveTaskRevalidatedAt = 0;
+  void jwRevalidateActiveTaskDetail(id);
+}
+
 async function jwLoadNotifications() {
   if (!currentUser) return [];
 
@@ -30031,8 +30042,10 @@ async function jwLoadNotifications() {
     }
 
     if(owner!==jwUserKey())return [];
-    _jwNotificationRows = jwMergeNotificationRows(dbRows, [...local,...jwReadNotifications()]);
+    const known = [...local,...jwReadNotifications()];
+    _jwNotificationRows = jwMergeNotificationRows(dbRows, known);
     jwWriteNotifications(_jwNotificationRows);
+    jwRefreshNotifiedOrder(dbRows, known);
     return _jwNotificationRows;
   } finally {
     if(_jwNotificationLoadRunning===owner)_jwNotificationLoadRunning = false;
@@ -30292,6 +30305,7 @@ function jwStartNotificationsTableRealtime() {
             const normalized = jwNormalizeNotificationRow(row);
             if(!normalized)return;
             const known=jwReadNotifications().some(n=>n.id===normalized.id || (normalized.key && n.key===normalized.key));
+            if (!known && payload.eventType === 'INSERT') jwRefreshNotifiedOrder([normalized], []);
             _jwNotificationRows = jwMergeNotificationRows([normalized], jwReadNotifications());
             if (known && normalized.type === 'assigned' && row.read_at == null &&
                 jwIsNotificationKnownRead(normalized)) jwMarkNotificationReadInSupabase(normalized.id).catch(()=>{});

@@ -59,6 +59,21 @@ test('revision instructions are escaped, participant-only and hidden after resub
   assert.ok(html.lastIndexOf('<script>',pos)>html.lastIndexOf('<script type="module">',pos), 'both renderers can reach the shared helper');
 });
 
+test('only new notifications for the open order trigger a fresh detail read',()=>{
+  const pos=html.indexOf('function jwRefreshNotifiedOrder(');
+  const calls=[];
+  const ctx={jwTaskDetailIsOpen:()=>true,jwLinkedOrder:null,jwActiveTaskDetailId:()=>'qa',
+    jwRevalidateActiveTaskDetail:id=>calls.push(id),_jwActiveTaskRevalidatedAt:123};
+  runInNewContext(html.slice(pos,html.indexOf('\n}',pos)+2),ctx);
+  const item={id:1,key:'submission2',taskId:'qa',unread:true};
+  ctx.jwRefreshNotifiedOrder([item],[item]);
+  ctx.jwRefreshNotifiedOrder([{...item,taskId:'other'},{...item,unread:false}],[]);
+  assert.equal(calls.length,0);
+  ctx.jwRefreshNotifiedOrder([item],[{id:2,key:'submission1'}]);
+  assert.deepEqual(calls,['qa']);
+  assert.equal(ctx._jwActiveTaskRevalidatedAt,0);
+});
+
 test('only the verified unpaid student fixture is non-billable',()=>{
   const src=readFileSync(new URL('../assets/operations.js',import.meta.url),'utf8');
   const training=runInNewContext(src+';opsTrainingOrder');
