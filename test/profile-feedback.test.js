@@ -9,10 +9,10 @@ const source=html.slice(html.indexOf('const JW_CONTACT_PATTERNS'),html.indexOf('
   methods.map(name=>{
     const pos=html.indexOf('function '+name+'(');
     assert.ok(pos>0);
-    return html.slice(pos,html.indexOf('\n}',pos)+2);
+    return html.slice(html.slice(pos-6,pos)==='async '?pos-6:pos,html.indexOf('\n}',pos)+2);
   }).join('\n');
 
-test('profile summary retains written reviews only for permitted completed work',()=>{
+test('profile summary retains written reviews only for permitted completed work',async()=>{
   const writer='writer@example.test',owner='owner@example.test';
   const row={status:'completed',posted_by:owner,taken_by:writer,ratings:{
     writer_by_employer:{score:5,comment:'Prompt <b>test</b> contact@example.test',for_email:writer},
@@ -34,13 +34,27 @@ test('profile summary retains written reviews only for permitted completed work'
   assert.match(target.innerHTML,/Clear brief/);
   assert.match(target.innerHTML,/View reviews \(1\)/);
   ctx.currentUser={email:writer,role:'writer'};
-  ctx.jwRenderOwnReputation();
+  ctx._sb={rpc:()=>({select:()=>({maybeSingle:async()=>({data:{summary:{count:7,average:4.5}}})})})};
+  await ctx.jwRenderOwnReputation();
+  assert.match(target.innerHTML,/7 completed-order ratings/);
   assert.match(target.innerHTML,/Other order/);
   assert.match(target.innerHTML,/View reviews \(2\)/);
   ctx.currentUser={email:'admin@example.test',role:'admin'};
   ctx.jwRenderOwnReputation();
   assert.equal(target.textContent,'');
   assert.match(ctx.profileFeedback(writer,'writer'),/Prompt/);
+});
+
+test('revision instructions are escaped, participant-only and hidden after resubmission',()=>{
+  const pos=html.indexOf('function taskRevisionNotice(');
+  const ctx={currentUser:{email:'a'},isJwAdmin:()=>false};
+  runInNewContext(source+html.slice(pos,html.indexOf('\n}',pos)+2),ctx);
+  const row={status:'revision',posted_by:'b',taken_by:'a',revision_notes:'Change <blue>'};
+  assert.match(ctx.taskRevisionNotice(row),/Change &lt;blue&gt;/);
+  assert.equal(ctx.taskRevisionNotice({...row,status:'submitted'}),'');
+  ctx.currentUser.email='c';
+  assert.equal(ctx.taskRevisionNotice(row),'');
+  assert.match(html,/\$\{taskRevisionNotice\(t\)\}/);
 });
 
 test('only the verified unpaid student fixture is non-billable',()=>{

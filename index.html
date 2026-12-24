@@ -17305,7 +17305,7 @@ function navigate(page, options = {}) {
     case 'emp-tasks':       renderEmpTasks(); break;
     case 'emp-invoice':     renderEmpInvoice(); break;
     case 'emp-payment':     empPopulatePaySelect(); renderEmpPaySummary(); renderEmpWriterPayDetails(); break;
-    case 'messages':        renderMessagesPage(); break;
+    case 'messages':        renderMessagesPage(); jwResumeInbox(); break;
     case 'profile':         renderProfilePage(); break;
     case 'disputes':        renderDisputesPage(); break;
     case 'writer-dashboard': renderWriterDashboard(); break;
@@ -18297,6 +18297,9 @@ function ratingRecordsForUser(email, targetType) {
 
 function publicRatingPanelForUser(email, targetType, options = {}) {
   if (!email) return '';
+  if (targetType === 'writer' && options.compact) {
+    return publicRatingPanelForSummary(jwBidWriterRatingSummary(email), 'writer', options);
+  }
   const label = targetType === 'writer' ? 'Writer reputation' : 'Employer reputation';
   const nameLabel = targetType === 'writer' ? 'writer' : 'employer';
   const records = ratingRecordsForUser(email, targetType);
@@ -18667,8 +18670,8 @@ function populatePreferredWriterSelect() {
 
   const previous = previousWritersForEmployer();
   select.innerHTML = `<option value="">Post publicly for available writers</option>` + previous.map(w => {
-    const avg = averageRatingForUser(w.email, 'writer');
-    const rating = avg ? ` · ⭐ ${avg.avg.toFixed(1)} (${avg.count})` : ' · No ratings yet';
+    const avg = jwBidWriterRatingSummary(w.email);
+    const rating = avg?.count ? ` · ⭐ ${Number(avg.average).toFixed(1)} (${Number(avg.count)})` : '';
     return `<option value="${esc(w.email)}">${esc(w.name)} — ${esc(w.email)} · ${w.count} order${w.count === 1 ? '' : 's'}${rating}</option>`;
   }).join('');
 
@@ -27899,6 +27902,15 @@ function taskDetailActionsHtml(t) {
   return actions.join('');
 }
 
+function taskRevisionNotice(t) {
+  if (t?.status !== 'revision' || !currentUser || !(isJwAdmin() ||
+      sameEmail(currentUser.email,t.posted_by) || sameEmail(currentUser.email,t.taken_by))) return '';
+  return `<section class="task-detail-section" aria-label="Revision instructions">
+    <div class="task-detail-section-title">Revision instructions</div>
+    <div class="task-detail-text" style="white-space:pre-wrap;overflow-wrap:anywhere">${escHTML(String(t.revision_notes || '').trim() || 'No written changes provided. Message the task owner for details.')}</div>
+  </section>`;
+}
+
 function taskDetailPartnerHtml(t) {
   try { if (typeof partnerRatingPanelForTask === 'function') return partnerRatingPanelForTask(t); } catch {}
   return '';
@@ -27982,6 +27994,7 @@ function renderTaskDetailsPage() {
           <div class="task-detail-stat"><div class="task-detail-stat-label">Deadline</div><div class="task-detail-stat-value">${fmtDate(t.deadline)}</div></div>
         </div>
 
+        ${taskRevisionNotice(t)}
         ${taskDetailPartnerHtml(t)}
 
         <div class="task-detail-section">
@@ -35724,12 +35737,30 @@ if (typeof window.renderTaskDetailsPage === 'function' && !window.renderTaskDeta
   window.renderTaskDetailsPage.__jwWorkflowPanel = true;
 }
 
-function jwRenderOwnReputation() {
+async function jwRenderOwnReputation() {
   const target = document.getElementById('profile-reputation');
   if (!target || !currentUser?.email) return;
+  const request = Symbol();
+  target.ratingRequest = request;
   if (isJwAdmin()) { target.textContent = ''; return; }
   const type = currentUser.role === 'writer' ? 'writer' : 'employer';
-  target.innerHTML = profileFeedback(currentUser.email, type);
+  const email = currentUser.email;
+  if (type !== 'writer') {
+    target.innerHTML = profileFeedback(email, type);
+    return;
+  }
+  // The workspace may only have a subset of tasks. Use the same aggregate
+  // as the partner profile; never expose other clients' order details.
+  target.textContent = 'Loading ratings…';
+  let summary;
+  try {
+    const {data,error} = await _sb.rpc('jw_get_public_writer_profile_v2', {p_email:email})
+      .select('summary:profile->rating_summary').maybeSingle();
+    if (!error) summary = data?.summary;
+  } catch {}
+  if (target.ratingRequest !== request || currentUser?.email !== email || currentUser.role !== type) return;
+  target.innerHTML = profileFeedback(email, type, summary);
+  if (!summary) target.insertAdjacentHTML('afterbegin','<small>Overall rating unavailable. Showing loaded orders only.</small>');
 }
 
 if (typeof renderProfilePage === 'function' && !renderProfilePage.__jwReputation) {
