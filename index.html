@@ -14433,22 +14433,14 @@ body.dark-mode .jw-live-indicator {
 
   <!-- APP CUSTOMER SUPPORT FOOTER -->
   <footer class="app-support-footer">
-    <div class="app-support-footer-grid">
-      <div>
-        <div class="app-support-badge">Support Desk</div>
-        <h2 class="app-support-title">Need help?</h2>
-        <p>Reach Janelle Writes support for order, payment, revision, dispute, or account assistance.</p>
-      </div>
-
-      <div class="app-support-links">
-        <a class="app-support-link" href="https://instagram.com/Janelle_assignments" target="_blank" rel="noopener">📸 @Janelle_assignments</a>
-        <a class="app-support-link" href="mailto:janellewrites979@gmail.com">✉️ janellewrites979@gmail.com</a>
-        <a class="app-support-link" href="https://twitter.com/JW_Assignments" target="_blank" rel="noopener">𝕏 @JW_Assignments</a>
-      </div>
-
+    <div class="app-support-links">
+      <a href="/contact"><strong>Need help?</strong></a>
+      <a href="mailto:janellewrites979@gmail.com">Email support</a>
+      <a href="https://instagram.com/Janelle_assignments" target="_blank" rel="noopener">Instagram</a>
+      <a href="https://twitter.com/JW_Assignments" target="_blank" rel="noopener">X</a>
     </div>
-    <nav aria-label="Company and policies" style="display:flex;flex-wrap:wrap;gap:12px 22px;margin-top:18px;font-size:14px"><a style="color:inherit;text-decoration:underline" href="/privacy-policy">Privacy Policy</a> <a style="color:inherit;text-decoration:underline" href="/cookie-policy">Cookies</a> <a style="color:inherit;text-decoration:underline" href="/terms">Terms</a> <a style="color:inherit;text-decoration:underline" href="/academic-integrity">Academic Integrity</a> <a style="color:inherit;text-decoration:underline" href="/about">About</a> <a style="color:inherit;text-decoration:underline" href="/contact">Contact</a></nav>
-    <div class="footer-rights">© 2026 Janelle Writes. All rights reserved.</div>
+    <nav aria-label="Company and policies"><a href="/privacy-policy">Privacy Policy</a> <a href="/cookie-policy">Cookies</a> <a href="/terms">Terms</a> <a href="/academic-integrity">Academic Integrity</a> <a href="/about">About</a> <a href="/contact">Contact</a></nav>
+    <div class="footer-rights">© 2026 Janelle Writes.</div>
   </footer>
 
 </main>
@@ -14804,7 +14796,7 @@ body.dark-mode .jw-live-indicator {
 </aside>
 
 <link rel="stylesheet" href="/assets/operations.css">
-<script src="/assets/operations.js?v=5"></script>
+<script src="/assets/operations.js?v=6"></script>
 <link rel="stylesheet" href="/assets/inbox-alerts.css?v=chat3">
 <script src="/assets/inbox-alerts.js"></script>
 <link rel="stylesheet" href="/assets/bid-chat.css">
@@ -33691,69 +33683,60 @@ async function jwRunTaskSummaryQuery(builder, label) {
     ? await jwPromiseTimeout(builder, 20000, label)
     : await builder;
   if (result.error) throw result.error;
-  return result.data || [];
+  if (!Array.isArray(result.data)) throw Error('Missing workspace response');
+  return result.data;
 }
 
 async function jwLoadTaskSummaries() {
-  if (currentUser?.role !== 'student' && !isJwAdmin()) return jwLoadTaskRows();
-  const [rows] = await Promise.all([jwLoadTaskRows(), loadStudentCharges()]);
+  const owner = jwTaskLoadUserKey();
+  const load = async () => {
+    if (currentUser?.role !== 'student' && !isJwAdmin()) return jwLoadTaskRows();
+    const [rows] = await Promise.all([jwLoadTaskRows(), loadStudentCharges()]);
+    return rows;
+  };
+  let rows = await load();
+  if (owner !== jwTaskLoadUserKey()) throw Error('Workspace changed');
+  // Confirm unexpected empty account history separately from marketplace results.
+  const mine = t => isJwAdmin() || sameEmail(currentUser.email,
+    currentUser.role === 'writer' ? t.taken_by : t.posted_by);
+  if (currentUser && tasks.some(mine) && !rows.some(mine)) {
+    const {data,error} = await _sb.auth.getSession();
+    if (error || !data.session?.user?.email || owner !== jwTaskLoadUserKey() ||
+        !sameEmail(data.session.user.email,currentUser.email)) throw Error('Account refresh interrupted');
+    rows = await load();
+    if (owner !== jwTaskLoadUserKey()) throw Error('Workspace changed');
+  }
   return rows;
 }
 
 async function jwLoadTaskRows() {
   if (!currentUser) return [];
-  const email = String(currentUser.email || '').trim().toLowerCase();
-  const role = String(currentUser.role || '').toLowerCase();
+  const owner = jwTaskLoadUserKey();
+  const email = jwUserKey();
   const limit = window.jwIsMobileDeviceView?.() ? 120 : 500;
-  const admin = isJwAdmin();
-  // A new reply can be attached to an order older than the dashboard limit.
-  async function withOlderChats(rows, field) {
-    if(rows.length < limit)return rows;
-    const ids=new Set(rows.map(row=>row.id));
-    const oldest=rows[rows.length-1].created_at;
-    try {
-      for(let from=0;email===jwUserKey();from+=200){
-        let query=_sb.from('jw_tasks').select(JW_TASK_SUMMARY_COLUMNS)
-          .neq('messages','[]').lte('created_at',oldest);
-        if(!admin)query=query.eq(field,email);
-        const page=await jwRunTaskSummaryQuery(query.order('created_at',{ascending:false})
-          .order('id').range(from,from+199),'Older conversations');
-        for(const row of page)if(!ids.has(row.id)){rows.push(row);ids.add(row.id)}
-        if(page.length<200)break;
-      }
-    } catch(error){console.warn('Older conversations unavailable:',error)}
-    return rows;
+  // Limit each response, not the account history. Keep ties stable across batches.
+  async function readAll(scope, label) {
+    const result = [];
+    for (let start=0; ; start+=limit) {
+      const query = scope(_sb.from('jw_tasks').select(JW_TASK_SUMMARY_COLUMNS))
+        .order('created_at',{ascending:false}).order('id').range(start,start+limit-1);
+      const rows = await jwRunTaskSummaryQuery(query,label);
+      if (owner !== jwTaskLoadUserKey()) throw Error('Workspace changed');
+      result.push(...rows);
+      if (rows.length < limit) return result;
+    }
   }
-
-  if (admin) {
-    return jwRunTaskSummaryQuery(
-      _sb.from('jw_tasks').select(JW_TASK_SUMMARY_COLUMNS).order('created_at', { ascending:false }).limit(limit),
-      'Workspace loading'
-    ).then(rows=>withOlderChats(rows));
-  }
-
-  if (role === 'writer') {
-    const [assigned, available] = await Promise.all([
-      jwRunTaskSummaryQuery(
-        _sb.from('jw_tasks').select(JW_TASK_SUMMARY_COLUMNS).eq('taken_by', email).order('created_at', { ascending:false }).limit(limit),
-        'Assigned tasks loading'
-      ).then(rows=>withOlderChats(rows,'taken_by')),
-      jwRunTaskSummaryQuery(
-        _sb.from('jw_tasks').select(JW_TASK_SUMMARY_COLUMNS).is('taken_by', null).eq('status', 'pending').order('created_at', { ascending:false }).limit(limit),
-        'Available tasks loading'
-      )
+  if (isJwAdmin()) return readAll(q=>q,'Workspace loading');
+  if (currentUser.role === 'writer') {
+    const [assigned,available] = await Promise.all([
+      readAll(q=>q.eq('taken_by',email),'Assigned tasks loading'),
+      readAll(q=>q.is('taken_by',null).eq('status','pending'),'Available tasks loading')
     ]);
-    return typeof dedupeTasks === 'function' ? dedupeTasks([...assigned, ...available]) : [...assigned, ...available];
+    return dedupeTasks([...assigned,...available]);
   }
-
-  if (role === 'employer' || role === 'student') {
-    return jwRunTaskSummaryQuery(
-      _sb.from('jw_tasks').select(JW_TASK_SUMMARY_COLUMNS).eq('posted_by', email).order('created_at', { ascending:false }).limit(limit),
-      'Your tasks loading'
-    ).then(rows=>withOlderChats(rows,'posted_by'));
-  }
-
-  return [];
+  if (['student','employer'].includes(currentUser.role))
+    return readAll(q=>q.eq('posted_by',email),'Your tasks loading');
+  throw Error('Workspace role unavailable');
 }
 
 dbGetTasks = async function() {
@@ -33766,6 +33749,7 @@ dbGetTasks = async function() {
 
   const promise = jwLoadTaskSummaries()
     .then(rows => {
+      if (key !== jwTaskLoadUserKey()) throw Error('Workspace changed');
       _jwTaskSummaryCache = { key, at:Date.now(), rows:rows || [] };
       return jwMergeTaskSummariesWithLoadedRows(rows || []);
     })
@@ -35259,9 +35243,9 @@ function jwSetLiveState(state) {
 async function jwRefreshLiveSnapshot() {
   if (!currentUser || document.visibilityState === 'hidden') return;
   try {
-    const owner=jwUserKey();
+    const owner=jwTaskLoadUserKey();
     const loaded = await dbGetTasks();
-    if(owner!==jwUserKey())return;
+    if(owner!==jwTaskLoadUserKey())return;
     tasks = jwMergeTaskCachePreservingActive(loaded || []);
     jwRenderLiveWorkspace();
     jwAlerts.schedule();
@@ -35456,7 +35440,8 @@ if (typeof doLogout === 'function' && !doLogout.__jwLiveCoherenceCleanup) {
     clearTimeout(jwInboxSyncTimer);
     _notifiedMessageIds.clear();
     _jwWorkspaceBackgroundFlight=null;
-    _jwTaskSummaryCache.at=0;
+    _jwTaskSummaryCache={key:'',at:0,rows:[]};
+    _jwTaskSummaryFlight=null;
     _jwNotificationsInitialSynced=false;
     document.getElementById('jw-notification-panel')?.remove();
     document.querySelectorAll('.page.ops').forEach(el=>el.replaceChildren());
@@ -35839,5 +35824,7 @@ if (document.readyState === 'loading') {
 <script src="assets/landing-refresh.js"></script>
 <script src="assets/employer-task-form.js"></script>
 <script type="module" src="assets/writer-bidding.js"></script>
+<link rel="stylesheet" href="/assets/record-pages.css">
+<script src="/assets/record-pages.js"></script>
 </body>
 </html>

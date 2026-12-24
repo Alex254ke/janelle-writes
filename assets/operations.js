@@ -93,11 +93,12 @@ async function jwOperations(page){
   const search=head.querySelector('input'), filter=head.querySelector('select'), out=head.querySelector('.ops-result');
   let offset=0;
   function list(items,render){
-    out.insertAdjacentHTML('beforeend',`<div class="ops-list">${items.slice(offset,offset+20).map(render).join('')||'<p>No matching records.</p>'}</div>
-      <div class="ops-bar"><small>${items.length?offset+1:0}–${Math.min(offset+20,items.length)} of ${items.length}</small>
-      <button data-prev ${offset?'':'disabled'}>Previous</button><button data-next ${offset+20>=items.length?'disabled':''}>Next</button></div>`);
-    out.querySelector('[data-prev]').onclick=()=>{offset-=20;draw()};
-    out.querySelector('[data-next]').onclick=()=>{offset+=20;draw()};
+    if(offset>=items.length)offset=0;
+    out.insertAdjacentHTML('beforeend',`<div class="ops-list">${items.slice(offset,offset+10).map(render).join('')||'<p>No matching records.</p>'}</div>
+      <div class="ops-bar"><small>${items.length?offset+1:0}–${Math.min(offset+10,items.length)} of ${items.length} · Page ${1+offset/10}</small>
+      <button data-prev ${offset?'':'disabled'}>Previous</button><button data-next ${offset+10>=items.length?'disabled':''}>Next</button></div>`);
+    out.querySelector('[data-prev]').onclick=()=>{offset-=10;draw()};
+    out.querySelector('[data-next]').onclick=()=>{offset+=10;draw()};
   }
   let draw;
   const match=s=>s.toLowerCase().includes(search.value.trim().toLowerCase());
@@ -111,15 +112,15 @@ async function jwOperations(page){
         if(filter.selectedIndex)q=q.eq('role',filter.value);
         const term=search.value.replace(/[^\p{L}\p{N}@. +_-]/gu,'').trim();
         if(term)q=q.or('name.ilike.*'+term+'*,email.ilike.*'+term+'*');
-        const {data,error,count}=await q.range(offset,offset+19);
+        const {data,error,count}=await q.range(offset,offset+9);
         if(request!==version||user!==currentUser)return;
         if(error){out.textContent='Could not load accounts. Refresh to retry.';return}
-        out.innerHTML=`<div class="ops-bar"><strong>${count} accounts</strong><small>Page ${1+offset/20}</small>
-          <button ${offset?'':'disabled'}>Previous</button><button ${offset+20>=count?'disabled':''}>Next</button></div>
+        out.innerHTML=`<div class="ops-bar"><strong>${count} accounts</strong><small>Page ${1+offset/10}</small>
+          <button ${offset?'':'disabled'}>Previous</button><button ${offset+10>=count?'disabled':''}>Next</button></div>
           <div class="ops-list">${data.map(u=>`<article><div><b>${esc(u.name||'Member')}</b><small>${esc(u.email)}</small></div>
           <span class="ops-tag">${esc(u.role)}</span><small>Joined ${esc(String(u.created_at||'').slice(0,10))}</small></article>`).join('')||'<p>No matching accounts.</p>'}</div>`;
         const [prev,next]=out.querySelectorAll('button');
-        prev.onclick=()=>{offset-=20;draw()};next.onclick=()=>{offset+=20;draw()};
+        prev.onclick=()=>{offset-=10;draw()};next.onclick=()=>{offset+=10;draw()};
       };
     }else{
       const [orders,credits,quotes,checks,mail,receipts]=await Promise.all([

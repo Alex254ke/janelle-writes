@@ -1,0 +1,27 @@
+#app-shell .app-support-footer{
+  display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;
+  margin: auto 14px 12px;padding:8px 16px;border-radius:14px;gap:2px 18px;
+  font:500 12px/1.4 system-ui,sans-serif;box-shadow:0 3px 12px #11253612
+}
+#app-shell .app-support-footer :is(nav,.app-support-links){display:flex;align-items:center;gap:0 14px;flex-wrap:wrap}
+#app-shell .app-support-footer a{color:#ecf7f8;padding:7px 0;text-decoration:none}
+#app-shell .app-support-footer strong{color:#85e4d9}
+#app-shell .app-support-footer a:hover{text-decoration:underline}
+#app-shell .app-support-footer .footer-rights{padding:0;border:0;margin:0;color:#c6dadd;font-size:11px}
+.jw-pager{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;padding:10px 4px;grid-column:1/-1;flex:none}
+.jw-pager span{font:600 12px system-ui;margin-inline:5px;color:var(--muted)}
+.jw-pager button{font:600 13px system-ui;min-width:34px;min-height:34px;padding:5px 9px;background:var(--white);color:var(--text);border:1px solid var(--border);border-radius:10px;cursor:pointer}
+.jw-pager button:is(:hover,[aria-current]){color:white;background:#116c65}
+.jw-pager button:disabled{opacity:.45;cursor:default}
+.jw-pager button:focus-visible{outline:3px solid #39b9b0;outline-offset:1px}
+@media screen{
+  body :is(#app-shell,#jw-notification-panel,.modal) [data-jw-offpage]{display:none!important}
+  :is(.table-scroll,.admin-table-wrap,#avail-orders-wrap,.writer-request-grid,.bid-panel,#revision-list,#disputes-list){scroll-margin-top:75px}
+}
+body:is(.dark,.dark-mode) .jw-pager button:not([aria-current]):not(:hover){background:#18323f;color:#ecf7f8}
+@media(max-width:680px){
+ #app-shell .app-support-footer{margin-inline:8px;padding:7px 12px;justify-content:center}
+ #app-shell .app-support-footer :is(nav,.app-support-links){justify-content:center}
+ .jw-pager button{min-height:40px}
+}
+@media print{.jw-pager,#app-shell .app-support-footer{display:none!important}}
