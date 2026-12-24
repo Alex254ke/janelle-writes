@@ -1,5 +1,11 @@
 {
   "rewrites": [
+    { "source": "/privacy-policy", "destination": "/guides/privacy-policy.html" },
+    { "source": "/cookie-policy", "destination": "/guides/cookie-policy.html" },
+    { "source": "/terms", "destination": "/guides/terms.html" },
+    { "source": "/academic-integrity", "destination": "/guides/academic-integrity.html" },
+    { "source": "/about", "destination": "/guides/about.html" },
+    { "source": "/contact", "destination": "/guides/contact.html" },
     { "source": "/tools/apa-citation-generator", "destination": "/tools/apa-citation-generator.html" },
     { "source": "/tools/harvard-reference-generator", "destination": "/tools/harvard-reference-generator.html" },
     { "source": "/tools/mla-citation-generator", "destination": "/tools/mla-citation-generator.html" },
