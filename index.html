@@ -15859,7 +15859,7 @@ async function doLogin() {
     if (error?.code === 'captcha_failed') return notify(error.message);
 
     if (error || !data?.session) {
-      notify('❌ Invalid login details. If your account existed before the security upgrade, create a new secure login using the same email or use Google sign-in with the same email.');
+      notify('❌ Incorrect email or password.');
       return;
     }
 
