@@ -56,12 +56,19 @@
     });
   });
 
-  // Add labels without replacing rows or handlers; the CSS changes only phones.
+  // Label responsive cards without replacing rows or their handlers.
   const compact = matchMedia('(max-width:900px)');
+  const laptop = matchMedia('(width < 1400px)');
+  const small = matchMedia('(width < 1200px)');
   const original = '#page-emp-tasks,#page-writer-tasks,#page-writer-available,#page-writer-bids,#page-bid-requests';
   function labelOrderTables() {
-    const selector = compact.matches ? '#app-shell .page.active table' : `#app-shell :is(${original}) table`;
-    document.querySelectorAll(selector).forEach(table => {
+    document.querySelectorAll('#app-shell .page.active table').forEach(table => {
+      const cards = compact.matches || (small.matches && table.closest(original)) ||
+        (laptop.matches && table.closest('[id^="page-admin-"]'));
+      if (!cards) {
+        table.classList.remove('mobile-order-table');
+        return;
+      }
       if (table.closest('#invoice-print-area,dialog') || table.tHead?.rows.length !== 1) return;
       const headings = Array.from(table.tHead.rows[0].cells, cell => cell.textContent.trim());
       if (!headings.length || table.querySelector('thead [colspan], [rowspan]')) return;
@@ -78,16 +85,13 @@
   const workspace = document.getElementById('app-shell');
   let frame;
   function scheduleLabels() {
-    if (frame || !matchMedia('(width < 1024px)').matches) return;
+    if (frame || !laptop.matches) return;
     frame = requestAnimationFrame(() => { frame = null; labelOrderTables(); });
   }
-  compact.addEventListener('change', () => {
-    if (!compact.matches) document.querySelectorAll('#app-shell table.mobile-order-table').forEach(table => {
-      if (!table.closest(original)) table.classList.remove('mobile-order-table');
-    });
+  for (const media of [compact, small, laptop]) media.addEventListener('change', () => {
+    document.querySelectorAll('#app-shell table.mobile-order-table').forEach(table => table.classList.remove('mobile-order-table'));
     scheduleLabels();
   });
-  matchMedia('(width < 1024px)').addEventListener('change', scheduleLabels);
   if (workspace) {
     const observer = new MutationObserver(scheduleLabels);
     workspace.querySelectorAll('.page').forEach(page => {

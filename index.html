@@ -14889,10 +14889,10 @@ const JW_GOOGLE_REDIRECT_URL = '';
 let tasks = [];
 let currentUser = null; // { id, email, name, role }
 
-// Restore session from localStorage (just UI session, data re-fetched)
-(function restoreSession() {
-  try { currentUser = JSON.parse(localStorage.getItem('jw_session')) || null; } catch { currentUser = null; }
-})();
+// A cached profile isn't a session. Verify its owner before mounting any workspace.
+function jwSavedProfile() {
+  try { return JSON.parse(localStorage.getItem('jw_session')); } catch { return null; }
+}
 
 // Admin status is returned by the server profile endpoint. Never elevate a browser
 // session from an email address or user-editable metadata.
@@ -14903,10 +14903,6 @@ function isJwAdmin() {
 }
 function forceAdminUserShape(user) {
   return user;
-}
-currentUser = forceAdminUserShape(currentUser);
-if (currentUser) {
-  localStorage.setItem('jw_session', JSON.stringify(currentUser));
 }
 
 
@@ -16510,6 +16506,31 @@ let _sessionIdleTimer = null;
 let _sessionCountdownTimer = null;
 let _sessionCountdownLeft = SESSION_WARNING_SECONDS;
 let _sessionActivityBound = false;
+let jwLastActivity = 0;
+let jwActivityKey = '';
+
+function jwSharedActivity() {
+  let reported = 0;
+  try { reported = Number(localStorage.getItem(jwActivityKey)); } catch {}
+  return reported > jwLastActivity && reported <= Date.now() ? reported : jwLastActivity;
+}
+
+function jwScheduleIdleCheck() {
+  clearTimeout(_sessionIdleTimer);
+  if (!isAppSessionActive()) return;
+  const last = jwSharedActivity();
+  if (last > jwLastActivity && isSessionModalOpen()) hideSessionModal();
+  jwLastActivity = last;
+  const remaining = last + SESSION_IDLE_TIME_MS - Date.now();
+  if (remaining > 0) {
+    if (isSessionModalOpen()) hideSessionModal();
+    _sessionIdleTimer = setTimeout(jwScheduleIdleCheck, remaining);
+  } else if (remaining <= -SESSION_WARNING_SECONDS * 1000) {
+    handleSessionLogout();
+  } else if (!isSessionModalOpen()) {
+    showSessionWarning();
+  }
+}
 
 function isAppSessionActive() {
   const appShell = document.getElementById('app-shell');
@@ -16551,7 +16572,8 @@ function showSessionWarning() {
   const modal = getSessionModal();
   if (!modal) return;
 
-  _sessionCountdownLeft = SESSION_WARNING_SECONDS;
+  const expires = jwSharedActivity() + SESSION_IDLE_TIME_MS + SESSION_WARNING_SECONDS * 1000;
+  _sessionCountdownLeft = Math.ceil((expires - Date.now()) / 1000);
   updateSessionCountdown();
   modal.style.display = 'flex';
   modal.classList.add('open');
@@ -16559,7 +16581,8 @@ function showSessionWarning() {
 
   clearInterval(_sessionCountdownTimer);
   _sessionCountdownTimer = setInterval(() => {
-    _sessionCountdownLeft -= 1;
+    if (jwSharedActivity() > jwLastActivity) return jwScheduleIdleCheck();
+    _sessionCountdownLeft = Math.ceil((expires - Date.now()) / 1000);
     updateSessionCountdown();
     if (_sessionCountdownLeft <= 0) handleSessionLogout();
   }, 1000);
@@ -16571,44 +16594,33 @@ function resetSessionIdleTimer() {
     hideSessionModal();
     return;
   }
-  clearTimeout(_sessionIdleTimer);
-  _sessionIdleTimer = setTimeout(showSessionWarning, SESSION_IDLE_TIME_MS);
+  const now = Date.now();
+  if (now - jwLastActivity < 1000) return;
+  jwLastActivity = now;
+  try { localStorage.setItem(jwActivityKey, String(now)); } catch {}
+  jwScheduleIdleCheck();
 }
 
 async function handleSessionRefresh() {
-  hideSessionModal();
-
+  const owner = jwTaskLoadUserKey();
   try {
-    // This app primarily uses jw_session, but if Supabase Auth has a browser session,
-    // refresh it safely using the client-side refresh token.
-    if (typeof _sb !== 'undefined' && _sb?.auth) {
-      const { data } = await _sb.auth.getSession();
-      if (data?.session) {
-        const { error } = await _sb.auth.refreshSession();
-        if (error) throw error;
-      }
-    }
+    // getSession refreshes expiring credentials without rotating a valid token in every tab.
+    const valid = await jwSessionMatches(currentUser);
+    if (!currentUser || jwTaskLoadUserKey() !== owner) return;
+    if (!valid) return jwLeaveStaleWorkspace();
+    hideSessionModal();
+    resetSessionIdleTimer();
     notify('✅ Session extended. You can keep working.');
   } catch (err) {
     console.warn('Supabase session refresh failed:', err);
-    notify('⚠️ Could not refresh the secure session. Please sign in again.');
-    handleSessionLogout();
-    return;
+    notify('Could not check your session. Check your connection and retry.');
   }
-
-  resetSessionIdleTimer();
 }
 
 async function handleSessionLogout() {
   stopSessionGuard();
-  try {
-    if (typeof _sb !== 'undefined' && _sb?.auth) {
-      await _sb.auth.signOut();
-    }
-  } catch (err) {
-    console.warn('Supabase sign out warning:', err);
-  }
-  doLogout();
+  if (!currentUser || !sameEmail(jwSavedProfile()?.email,currentUser.email)) return jwLeaveStaleWorkspace();
+  return doLogout();
 }
 
 function stopSessionGuard() {
@@ -16622,6 +16634,16 @@ function stopSessionGuard() {
 function bindSessionActivityListeners() {
   if (_sessionActivityBound) return;
   _sessionActivityBound = true;
+  window.addEventListener('storage', event => {
+    if (!currentUser) return;
+    if (event.key === jwActivityKey && event.newValue) jwScheduleIdleCheck();
+    if (event.key === 'jw_session' || event.key === null) {
+      const saved = jwSavedProfile();
+      if (!saved || !sameEmail(saved.email,currentUser.email) || saved.role !== currentUser.role) {
+        jwLeaveStaleWorkspace();
+      }
+    }
+  });
 
   const activityEvents = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click'];
   activityEvents.forEach(eventName => {
@@ -16652,6 +16674,8 @@ function bindSessionActivityListeners() {
 function initSessionGuard() {
   bindSessionActivityListeners();
   hideSessionModal();
+  jwActivityKey = 'jw:last-active:' + currentUser.id;
+  jwLastActivity = 0;
   setTimeout(resetSessionIdleTimer, 120);
 }
 
@@ -16889,7 +16913,6 @@ function launchApp(options = {}) {
 //  SIDEBAR / NAV
 // ══════════════════════════════════════════════════════
 function buildSidebar() {
-  setTimeout(renderMobileAppNav, 0);
   const nav = document.getElementById('sidebar-nav');
   if (isJwAdmin()) {
     nav.innerHTML = `
@@ -18956,6 +18979,8 @@ function renderEmpTasks() {
   if (filterPay) list = list.filter(t => t.payment === filterPay);
 
   const tbody = document.getElementById('emp-tasks-table');
+  const expanded = new Set(Array.from(tbody.querySelectorAll('details.order-options[open]'),
+    menu => menu.closest('tr')?.querySelector('.order-link')?.textContent.trim()));
   if (!list.length) {
     tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">📋</div><p>No orders found.</p></div></td></tr>`;
     return;
@@ -18967,19 +18992,19 @@ function renderEmpTasks() {
       <td><span class="badge badge-style">${t.style}</span></td>
       <td style="color:var(--rust);white-space:nowrap;">${fmtDate(t.deadline)}</td>
       <td>${statusBadgeForTask(t)}</td>
-      <td style="font-size:12px;color:var(--muted);">${t.taken_by_name || '<em>Unassigned</em>'}${t.taken_by ? publicRatingPanelForUser(t.taken_by, 'writer', { compact:true }) + smallPartnerProfileButton(t.taken_by, t.taken_by_name) + reminderMiniStatus(t) : ''}</td>
+      <td style="font-size:12px;color:var(--muted);">${esc(t.taken_by_name || (t.taken_by ? 'Assigned' : 'Unassigned'))}${t.taken_by ? publicRatingPanelForUser(t.taken_by, 'writer', { compact:true }) + smallPartnerProfileButton(t.taken_by, t.taken_by_name) + reminderMiniStatus(t) : ''}</td>
       <td>${payBadge(t.payment)}</td>
       <td style="font-weight:600;">${esc(taskVisibleAmountText(t))}</td>
       <td>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <details class="order-options"${expanded.has(String(t.id)) ? ' open' : ''}><summary aria-label="Actions for ${esc(t.id)}">Actions</summary><div>
           <button class="btn btn-outline btn-sm" data-task-id="${escJS(t.id)}" onclick="openTaskDetailsPage('${escJS(t.id)}', { returnPage: 'emp-tasks' })">Open Page ${(()=>{ const f=parseSubmittedFiles(t.submitted_files); return f.length||t.submitted_link||t.submitted_text?'<span style="background:var(--teal);color:#fff;font-size:9px;padding:1px 5px;border-radius:10px;margin-left:3px;">📎 '+((f.length)||'link')+'</span>':'' })()}</button>
-          ${t.taken_by ? `<button class="btn btn-outline btn-sm" onclick="openWriterProfileModal('${escJS(t.taken_by)}','${escJS(t.taken_by_name || '')}')">Profile</button><button class="btn btn-outline btn-sm" onclick="openMessagesForTask('${t.id}')">Message</button>${!hasSubmittedWork(t) && !['completed','cancelled'].includes(t.status) ? `<button class="btn btn-outline btn-sm" onclick="employerSendReminder('${t.id}')">Remind</button>` : ''}` : ''}
+          ${t.taken_by ? `<button class="btn btn-outline btn-sm" onclick="openMessagesForTask('${t.id}')">Message</button>${!hasSubmittedWork(t) && !['completed','cancelled'].includes(t.status) ? `<button class="btn btn-outline btn-sm" onclick="employerSendReminder('${t.id}')">Remind</button>` : ''}` : ''}
           ${!hasOpenDispute(t) && t.taken_by ? `<button class="btn btn-warn btn-sm" onclick="openDisputeModal('${t.id}')">Dispute</button>` : ''}
           ${hasOpenDispute(t) ? `<button class="btn btn-warn btn-sm" onclick="navigate('disputes')">View Dispute</button>` : ''}
           ${t.status==='completed' && t.taken_by ? `<button class="btn btn-revision btn-sm" onclick="openRevisionModal('${t.id}')">Revise</button><button class="btn btn-primary btn-sm" onclick="openRatingModal('${t.id}','writer')">Rate</button>` : ''}
           ${canCancelTask(t) ? `<button class="btn btn-danger btn-sm" onclick="openCancelOrderModal('${t.id}')">Cancel</button>` : ''}
           ${t.payment==='unpaid' && t.total>0 && !isCancelledTask(t) ? `<button class="btn btn-success btn-sm" onclick="jwOrderCheckout('${escJS(t.id)}')">Pesapal</button> <button class="btn btn-outline btn-sm" onclick="empMarkPaid('${escJS(t.id)}')">Till receipt</button>` : ''}
-        </div>
+        </div></details>
       </td>
     </tr>
   `).join('');
@@ -21374,9 +21399,12 @@ const jwStartApplication = (function init() {
   if (handleSupabaseAuthErrorReturn()) return;
   if (handleSupabaseMagicLinkReturn()) return;
 
-  if (currentUser) {
-    document.getElementById('auth-screen').style.display = 'none';
-    launchApp({ silentWelcome: true });
+  const saved = jwSavedProfile();
+  if (saved?.email) {
+    return jwRestoreCheckedSession(saved);
+  }
+  if (jwIsAdminPath()) {
+    jwPrepareAdminLogin();
     return;
   }
 
@@ -24722,7 +24750,7 @@ function attachOwnerBidCountsToTaskRows() {
       badge.innerHTML = bidCountInlineHtml(t);
     }
 
-    const actions = row.querySelector('td:last-child > div');
+    const actions = row.querySelector('.order-options > div');
     if (actions && !actions.querySelector('[data-view-bids-btn]')) {
       const count = bidCountForTask(t);
       if (!t.taken_by && count > 0) {
@@ -25038,7 +25066,7 @@ function attachBidButtonsEveryOwnerRow() {
     const t = getTaskById(id);
     if (!t) return;
 
-    const actions = row.querySelector('td:last-child > div');
+    const actions = row.querySelector('.order-options > div');
     if (!actions) return;
 
     const count = bidCountForTask(t);
@@ -25955,8 +25983,8 @@ function ensureEmployerWriterProfileButtons() {
       const id = row.querySelector('.order-link')?.textContent?.trim();
       const t = getTaskById(id);
       if (!t || !canCurrentUserOpenWriterProfileForTask(t)) return;
-      const actions = row.querySelector('td:last-child > div');
-      if (!actions || actions.querySelector('[data-safe-writer-profile-btn]')) return;
+      const actions = row.querySelector('.order-options > div');
+      if (!actions || row.querySelector('[data-safe-writer-profile-btn],.partner-profile-mini')) return;
       actions.insertAdjacentHTML(
         'afterbegin',
         `<button class="btn btn-outline btn-sm writer-profile-action-btn" data-safe-writer-profile-btn="1" onclick="openWriterProfileModal('${escJS(t.taken_by)}','${escJS(t.taken_by_name || '')}')">👤 Writer Profile</button>`
@@ -28273,6 +28301,7 @@ finishSecureAuthSession = async function(session, options = {}) {
     let synced = existing;
     if (!synced) synced = await createOrRecoverPlatformUser(authUser, safeRole, intent);
     else synced = await safeLinkExistingPlatformUser(synced, authUser, safeRole);
+    if (!currentUser || !sameEmail(currentUser.email,authUser.email)) return;
 
     const finalRole = jwSafeRoleForAuth(authUser, synced, { ...options, intent });
     const previousRole = currentUser?.role;
@@ -28414,7 +28443,7 @@ doLogout = async function() {
   } catch {}
 
   await Promise.race([
-    (async () => { try { await _sb?.auth?.signOut?.(); } catch (err) { console.warn('Supabase sign-out warning:', err); } })(),
+    (async () => { try { await _sb?.auth?.signOut?.({scope:'local'}); } catch (err) { console.warn('Supabase sign-out warning:', err); } })(),
     new Promise(resolve => setTimeout(resolve, 1800))
   ]);
 
@@ -35344,6 +35373,7 @@ buildTopbar = function() {
 const _jwCoherentBuildSidebar = buildSidebar;
 buildSidebar = function() {
   const result = _jwCoherentBuildSidebar.apply(this, arguments);
+  renderMobileAppNav();
   const nav = document.getElementById('sidebar-nav');
   if (nav && !document.getElementById('jw-originality-tool-nav')) {
     nav.insertAdjacentHTML('beforeend', `
@@ -35396,10 +35426,12 @@ finishSecureAuthSession = async function(session, options = {}) {
     jwRestoreAdminDestination();
     return true;
   }
-  try { await _sb.auth.signOut(); } catch {}
+  if (result) {
+    try { await _sb.auth.signOut({scope:'local'}); } catch {}
+    localStorage.removeItem('jw_session');
+  }
   currentUser = null;
   tasks = [];
-  localStorage.removeItem('jw_session');
   jwPrepareAdminLogin('That account is not authorized for the administrator portal.');
   notify('Administrator access is restricted to the authorized account.');
   return false;
@@ -35421,25 +35453,76 @@ function jwRestoreAdminDestination() {
   }
   if (_currentPage !== page) navigate(page, {skipHistory:true});
 }
-async function jwEnforceAdminRoute() {
-  if (!jwIsAdminPath()) return;
-  if (currentUser && isJwAdmin()) {
-    document.getElementById('landing-page').style.display = 'none';
-    document.getElementById('auth-screen').style.display = 'none';
-    document.getElementById('app-shell').style.display = 'block';
-    buildSidebar();
-    buildTopbar();
-    jwRestoreAdminDestination();
+async function jwSessionMatches(profile) {
+  const {data,error} = await jwPromiseTimeout(_sb.auth.getSession(),8000,'Session check');
+  if (error) throw error;
+  return !!profile?.email && sameEmail(data?.session?.user?.email,profile.email);
+}
+
+function jwLeaveStaleWorkspace() {
+  // Another tab may already have signed into a different account. Never
+  // sign that account out or reuse this tab's in-memory files and messages.
+  stopSessionGuard();
+  currentUser = null;
+  tasks = [];
+  document.getElementById('app-shell').style.display = 'none';
+  window.location.reload();
+}
+
+async function jwRestoreCheckedSession(saved) {
+  const admin = jwIsAdminPath();
+  if (admin && !(saved.is_admin === true && saved.role === 'admin')) {
+    jwPrepareAdminLogin();
     return;
   }
-  if (currentUser) {
-    try { await _sb.auth.signOut(); } catch {}
-    currentUser = null;
-    tasks = [];
-    localStorage.removeItem('jw_session');
+  let valid;
+  try {
+    valid = await jwSessionMatches(saved);
+    if (valid && (saved.is_admin || saved.role === 'admin')) {
+      const {data,error} = await jwPromiseTimeout(
+        _sb.from('jw_users').select('id,is_admin').eq('email',saved.email).maybeSingle(),
+        8000,'Admin check');
+      if (error) throw error;
+      valid = data?.is_admin === true && data.id === saved.id;
+    }
+  } catch {
+    // A connection failure is not a logout. Preserve the existing session.
+    const overlay = document.getElementById('auth-callback-loading');
+    overlay.querySelector('h2').textContent = 'Could not verify your session';
+    overlay.querySelector('p').textContent = 'Check your connection and try again.';
+    const retry = document.createElement('button');
+    retry.className = 'btn btn-primary';
+    retry.textContent = 'Retry';
+    retry.onclick = () => window.location.reload();
+    overlay.querySelector('p').after(retry);
+    clearTimeout(window.__jwBootFallbackTimer);
+    return;
   }
-  jwPrepareAdminLogin();
+  const latest = jwSavedProfile();
+  if (!valid || !sameEmail(latest?.email,saved.email) || latest.role !== saved.role) {
+    if (admin) jwPrepareAdminLogin();
+    else openAuthScreen('login');
+    notify('Please sign in again to access your workspace.');
+    return;
+  }
+  currentUser = saved;
+  document.getElementById('auth-screen').style.display = 'none';
+  launchApp({silentWelcome:true});
+  if (admin) jwRestoreAdminDestination();
 }
+
+// Defer work until the auth client's callback has released its lock.
+_sb.auth.onAuthStateChange((event,session) => {
+  if (!currentUser || !['SIGNED_OUT','SIGNED_IN','TOKEN_REFRESHED'].includes(event)) return;
+  if (event !== 'SIGNED_OUT' && sameEmail(currentUser.email,session?.user?.email)) return;
+  const owner = currentUser.email;
+  setTimeout(async () => {
+    if (!currentUser || !sameEmail(owner,currentUser.email) || __jwLogoutBusyRestored) return;
+    try {
+      if (!await jwSessionMatches(currentUser) && sameEmail(owner,currentUser?.email)) jwLeaveStaleWorkspace();
+    } catch { notify('Connection interrupted. Check your connection and retry.'); }
+  },0);
+});
 
 if (typeof doLogout === 'function' && !doLogout.__jwLiveCoherenceCleanup) {
   const _jwCoherentLogout = doLogout;
@@ -35685,7 +35768,7 @@ confirmRating = async function() {
 function jwAddWorkflowTableButtons() {
   document.querySelectorAll('#emp-tasks-table tr').forEach(row => {
     const t = getTaskById(row.querySelector('.order-link')?.textContent?.trim());
-    const actions = row.querySelector('td:last-child > div');
+    const actions = row.querySelector('.order-options > div');
     if (!t || !actions || actions.querySelector('[data-jw-deadline-action]') || !jwCanOwnerExtend(t)) return;
     actions.insertAdjacentHTML('beforeend', `<button class="btn btn-outline btn-sm" data-jw-deadline-action="1" onclick="openDeadlineExtensionModal('${escJS(t.id)}','extend')">Extend Deadline</button>`);
   });
@@ -35818,7 +35901,6 @@ function jwInitializeUxRefresh() {
     });
   });
   observer.observe(document.body, { childList:true, subtree:true, characterData:true });
-  jwEnforceAdminRoute();
 }
 
 // Start once all route renderers and session handlers are installed.
@@ -35830,11 +35912,12 @@ if (document.readyState === 'loading') {
 }
 </script>
 
-<script src="assets/landing-refresh.js?v=mobile2"></script>
+<script src="assets/landing-refresh.js?v=mobile4"></script>
 <script src="assets/employer-task-form.js"></script>
 <script type="module" src="assets/writer-bidding.js"></script>
 <link rel="stylesheet" href="/assets/record-pages.css">
 <script src="/assets/record-pages.js"></script>
 <link rel="stylesheet" href="/assets/mobile-studio.css" media="screen and (max-width:900px)">
+<link rel="stylesheet" href="/assets/order-fit.css" media="screen">
 </body>
 </html>
