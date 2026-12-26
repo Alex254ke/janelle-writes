@@ -19,6 +19,23 @@
   const pages = new Map();
   const bars = new WeakMap();
   let owner;
+  // Tab-local page numbers only. Never persist rows, filters or message text.
+  function savePage(key,page) {
+    pages.set(key,page);
+    try {
+      const name = 'jw:page:' + owner + ':' + key;
+      if (page > 1) sessionStorage.setItem(name,String(page));
+      else sessionStorage.removeItem(name);
+    } catch {}
+  }
+  function savedPage(key) {
+    if (pages.has(key)) return pages.get(key);
+    try {
+      const value = Number(sessionStorage.getItem('jw:page:' + owner + ':' + key));
+      if (Number.isSafeInteger(value) && value > 0) return value;
+    } catch {}
+    return 1;
+  }
   function pageRecords(list) {
     const scope = list.closest('.page, .modal, #jw-notification-panel');
     if (!scope || !list.isConnected || list.closest('#invoice-print-area,dialog,.ops')) return;
@@ -32,8 +49,10 @@
     const key = [scope.id, list.id || type, list.id ? '' : Array.from(scope.querySelectorAll(type)).indexOf(list),
       scope.id==='page-task-details' ? jwActiveTaskDetailId() : ''].join(':');
     const total = Math.ceil(rows.length/size);
-    const page = Math.max(1,Math.min(total,pages.get(key)||1));
-    if(rows.length) pages.set(key,page);
+    const requested = savedPage(key);
+    const page = Math.max(1,Math.min(total,requested));
+    // Short loading placeholders must not overwrite a restored page.
+    pages.set(key,requested);
     const start = (page-1)*size;
     const shown = new Set(rows.slice(start,start+size));
     for(const item of items) item.toggleAttribute('data-jw-offpage',!shown.has(item));
@@ -74,7 +93,7 @@
       const btn=event.target.closest('button[data-number]');
       if(!btn || btn.disabled)return;
       event.stopPropagation();
-      pages.set(key,Number(btn.dataset.number));
+      savePage(key,Number(btn.dataset.number));
       pageRecords(list);
       bar.querySelector('[aria-current]')?.focus({preventScroll:true});
       if(list.scrollHeight>list.clientHeight)list.scrollTop=0;
@@ -87,7 +106,7 @@
     if(event.type!=='click' && !el.matches('select,input[type=search],input[id*="search"],input[placeholder*="Search" i]'))return;
     const scope=el.closest('.page,#jw-notification-panel');
     if(!scope)return;
-    for(const key of pages.keys())if(key.startsWith(scope.id+':'))pages.delete(key);
+    for(const key of pages.keys())if(key.startsWith(scope.id+':'))savePage(key,1);
     queueMicrotask(()=>scope.querySelectorAll(selector).forEach(pageRecords));
   }
   for(const name of ['input','change','click'])document.addEventListener(name,reset,true);

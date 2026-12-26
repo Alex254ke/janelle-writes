@@ -76,6 +76,7 @@
 
 * { margin:0; padding:0; box-sizing:border-box; }
 html { -webkit-text-size-adjust:100%; scroll-behavior:smooth; }
+html:has(#page-emp-tasks.active, #page-writer-tasks.active) { scroll-behavior:auto }
 body { font-family:'DM Sans',sans-serif; background:var(--cream); color:var(--ink); min-height:100vh; overflow-x:hidden; }
 body.nav-open { overflow:hidden; }
 html.jw-booting #landing-page,
@@ -23608,6 +23609,10 @@ function needsOrderRecordReview(t) {
   return t.status === 'completed' && t.payment === 'unpaid' && !t.taken_by;
 }
 
+function jwIncompleteOrder(task) {
+  return !task || (!String(task.taken_by || '').trim() && task.payment !== 'paid');
+}
+
 function adminRenderOrderRows(list) {
   if (!list.length) {
     return `<div class="empty-state" style="padding:42px;"><div class="empty-icon">📭</div><p>No records found for this filter.</p></div>`;
@@ -26564,7 +26569,7 @@ document.addEventListener('click', function(e) {
   if (!currentUser) return;
   if (e.target.closest('#page-messages, #page-admin-student-messages')) return;
   if (e.target.closest('.modal-overlay')) return;
-  const interactive = e.target.closest('button, a, input, textarea, select, label');
+  const interactive = e.target.closest('button, a, input, textarea, select, label, summary');
   const orderLink = e.target.closest('.order-link');
   if (interactive && !orderLink) return;
 
@@ -28105,7 +28110,7 @@ document.addEventListener('click', function(e) {
   if (e.target.closest('#page-messages, #page-admin-student-messages')) return;
   if (e.target.closest('.modal-overlay')) return;
 
-  const interactive = e.target.closest('button, a, input, textarea, select, label');
+  const interactive = e.target.closest('button, a, input, textarea, select, label, summary');
   if (interactive && !interactive.matches('.order-link,[data-task-id],[data-order-id]')) return;
 
   const candidate = e.target.closest('.order-link, .order-card, .bid-task-card, tr, .task-card, [data-task-id], [data-order-id]');
@@ -28265,11 +28270,13 @@ finishSecureAuthSession = async function(session, options = {}) {
 
   if (!document.documentElement.classList.contains('jw-booting')) jwShowWorkspaceLoader('Signing you in...');
   try {
-    existing = await promiseWithTimeout(dbGetUserByEmail(authUser.email), jwIsMobileDeviceView() ? 12000 : 7000, 'Profile lookup');
+    existing = await promiseWithTimeout(dbGetUserByEmail(authUser.email, {fresh:jwIsAdminPath()}), jwIsMobileDeviceView() ? 12000 : 7000, 'Profile lookup');
   } catch (err) {
     console.warn('Profile lookup failed during login:', err);
     existing = null;
   }
+  // Never start a member workspace, even briefly, on the administrator route.
+  if (jwIsAdminPath() && existing?.is_admin !== true) return false;
 
   const safeRole = jwSafeRoleForAuth(authUser, existing, { ...options, intent });
 
@@ -28578,7 +28585,7 @@ document.addEventListener('click', function(e) {
     '[onclick*="openTaskDetailsPage"]'
   ].join(', '));
 
-  const interactive = e.target.closest?.('button, a, input, textarea, select, label');
+  const interactive = e.target.closest?.('button, a, input, textarea, select, label, summary');
   if (interactive && (!taskOpenTrigger || !interactive.contains(taskOpenTrigger))) return;
 
   const candidate = taskOpenTrigger || e.target.closest?.('.order-card, .bid-task-card, .task-card, tr');
@@ -28717,7 +28724,7 @@ if(typeof openTask==='function'){window.__jwOriginalOpenTask=window.__jwOriginal
 if(typeof pageTitles==='object')pageTitles['task-details']='Task Details';
 if(typeof navigate==='function'&&!navigate.__jwFinalTaskPatch){var oldNav=navigate;navigate=function(page,opts){var r=oldNav.apply(this,arguments);if(page==='task-details'){var w=q('task-details-wrap');if(w&&!w.innerHTML.trim())w.innerHTML=jwGlobalLoadingInline('Opening task details...');setTimeout(renderTaskDetailsPage,120)}setTimeout(jwPolishFloatingSupportButton,120);return r};navigate.__jwFinalTaskPatch=true}
 document.addEventListener('pointerdown',function(e){if(!window.currentUser)return;var p=currentPageName();if(!p||p==='task-details')return;var c=e.target.closest&&e.target.closest('.order-link,.order-card,.bid-task-card,.task-card,[data-task-id],[data-order-id],tbody tr');if(c)saveBack('',p)},true);
-document.addEventListener('click',function(e){if(!window.currentUser)return;if(e.target.closest&&e.target.closest('#page-messages,#page-admin-student-messages,.modal-overlay'))return;var interactive=e.target.closest&&e.target.closest('button,a,input,select,textarea,label');if(interactive&&!interactive.classList.contains('order-link'))return;var c=e.target.closest&&e.target.closest('.order-link,.order-card,.bid-task-card,.task-card,[data-task-id],[data-order-id],tbody tr');if(!c)return;var id=extractTaskIdFromClickedElement(c);if(!id||!/^JW-/i.test(id))return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation&&e.stopImmediatePropagation();return openTaskDetailsPage(id)},true);
+document.addEventListener('click',function(e){if(!window.currentUser)return;if(e.target.closest&&e.target.closest('#page-messages,#page-admin-student-messages,.modal-overlay'))return;var interactive=e.target.closest&&e.target.closest('button,a,input,select,textarea,label,summary');if(interactive&&!interactive.classList.contains('order-link'))return;var c=e.target.closest&&e.target.closest('.order-link,.order-card,.bid-task-card,.task-card,[data-task-id],[data-order-id],tbody tr');if(!c)return;var id=extractTaskIdFromClickedElement(c);if(!id||!/^JW-/i.test(id))return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation&&e.stopImmediatePropagation();return openTaskDetailsPage(id)},true);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button,a');if(!b||!window.currentUser)return;var text=String(b.textContent||'').toLowerCase(),on=String(b.getAttribute('onclick')||'').toLowerCase();var likely=text.indexOf('view')>-1||text.indexOf('open full task')>-1||text.indexOf('read instructions')>-1||on.indexOf('empviewtask')>-1||on.indexOf('opentakeordermodal')>-1;if(!likely)return;var box=b.closest('tr,.order-card,.bid-task-card,.task-card,.modal,.card,[data-task-id],[data-order-id]');var id=extractTaskIdFromClickedElement(box||b);if(!id||!/^JW-/i.test(id))return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation&&e.stopImmediatePropagation();return openTaskDetailsPage(id)},true);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#page-task-details button');if(!b)return;var t=(b.textContent||'').trim().toLowerCase();if(t==='← back'||t==='back'||t.indexOf('back')>-1)returnFromTaskDetails(e)},true);
 setTimeout(jwPolishFloatingSupportButton,900);
@@ -28837,8 +28844,8 @@ function jwGetProfileCache(email) {
 if (typeof dbGetUserByEmail === 'function' && !dbGetUserByEmail.__jwProfileCachePatched) {
   const _jwOrigDbGetUserByEmail = dbGetUserByEmail;
 
-  dbGetUserByEmail = async function(email) {
-    const cached = jwGetProfileCache(email);
+  dbGetUserByEmail = async function(email, options = {}) {
+    const cached = !options.fresh && jwGetProfileCache(email);
 
     if (cached) {
       // Refresh silently so role/profile changes still sync, but don't block login.
@@ -33324,6 +33331,7 @@ function jwEnsureReviewModal() {
 
 function jwOpenReviewAction(taskId, action) {
   const task = getTaskById(taskId);
+  if (action === 'complete' && jwIncompleteOrder(task)) return notify('Cannot complete an unpaid order without an assigned writer.');
   if (!task || String(task.status || '') !== 'submitted') return notify('This submission is no longer waiting for review.');
   _jwReviewTaskId = taskId;
   _jwReviewAction = action;
@@ -33346,6 +33354,9 @@ function jwCloseReviewModal() {
 }
 
 async function jwSubmitReviewDecision() {
+  if (_jwReviewAction === 'complete' && jwIncompleteOrder(getTaskById(_jwReviewTaskId))) {
+    return notify('Check assignment and payment before completing this order.');
+  }
   const note = String(document.getElementById('jw-review-note')?.value || '').trim();
   if (_jwReviewAction === 'revision' && note.length < 10) {
     return notify('Please add at least 10 characters of clear revision instructions.');
@@ -35119,6 +35130,9 @@ adminOverrideTask = function(id, field, value) {
     return notify('Cancelled orders cannot be marked paid or completed.');
   }
   const previous = String(task[field] || '');
+  if (field === 'status' && value === 'completed' && jwIncompleteOrder(task)) {
+    return notify('Cannot complete an unpaid order without an assigned writer.');
+  }
   if (previous === value) return notify('This order already has the selected value.');
   jwPendingAdminTaskOverride = { id, field, value, previous };
   const context = document.getElementById('admin-task-override-context');
@@ -35142,6 +35156,9 @@ async function submitAdminTaskOverride() {
   const confirmed = document.getElementById('admin-task-override-confirm')?.checked;
   const submit = document.getElementById('admin-task-override-submit');
   if (!pending || !isJwAdmin()) return notify('Admin override session is not available.');
+  if (pending.field === 'status' && pending.value === 'completed' && jwIncompleteOrder(getTaskById(pending.id))) {
+    return notify('Check assignment and payment before completing this order.');
+  }
   if (reason.length < 10) return notify('Add an override reason of at least 10 characters.');
   if (!confirmed) return notify('Confirm that you reviewed the current order state.');
   submit.disabled = true;
@@ -35426,7 +35443,7 @@ finishSecureAuthSession = async function(session, options = {}) {
     jwRestoreAdminDestination();
     return true;
   }
-  if (result) {
+  if (result || session?.user) {
     try { await _sb.auth.signOut({scope:'local'}); } catch {}
     localStorage.removeItem('jw_session');
   }
@@ -35916,8 +35933,8 @@ if (document.readyState === 'loading') {
 <script src="assets/employer-task-form.js"></script>
 <script type="module" src="assets/writer-bidding.js"></script>
 <link rel="stylesheet" href="/assets/record-pages.css">
-<script src="/assets/record-pages.js"></script>
-<link rel="stylesheet" href="/assets/mobile-studio.css" media="screen and (max-width:900px)">
+<script src="/assets/record-pages.js?v=2"></script>
+<link rel="stylesheet" href="/assets/mobile-studio.css?v=2" media="screen and (max-width:900px)">
 <link rel="stylesheet" href="/assets/order-fit.css" media="screen">
 </body>
 </html>

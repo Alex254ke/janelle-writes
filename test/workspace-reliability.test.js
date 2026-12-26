@@ -12,6 +12,42 @@ function source(name) {
 }
 const noop = () => {};
 
+test('admin login rejects a member before saving or launching their workspace',async()=>{
+  const start=html.lastIndexOf('finishSecureAuthSession = async function',html.indexOf('{fresh:jwIsAdminPath()}'));
+  const source=html.slice(start,html.indexOf('\n};',start)+3);
+  let fresh=false;
+  const ctx={authProfileFromSession:()=>({email:'member@example.org',provider:'google'}),
+    document:{documentElement:{classList:{contains:()=>true}}},jwIsAdminPath:()=>true,
+    dbGetUserByEmail:(_,opts)=>{fresh=opts.fresh;return {role:'employer',is_admin:false}},
+    promiseWithTimeout:p=>p,jwIsMobileDeviceView:()=>false};
+  vm.runInNewContext(source,ctx);
+  assert.equal(await ctx.finishSecureAuthSession({},{intent:'login'}),false);
+  assert.equal(fresh,true);
+});
+
+test('an unpaid and unassigned order cannot be completed through the admin dialog',()=>{
+  const task=Object.freeze({status:'pending',payment:'unpaid',taken_by:null});
+  const ctx={isJwAdmin:()=>true,getTaskById:()=>task,isCancelledTask:()=>false,opsTrainingOrder:()=>false,notify:s=>s};
+  const start=html.lastIndexOf('adminOverrideTask = function(');
+  vm.runInNewContext(source('jwIncompleteOrder')+html.slice(start,html.indexOf('\n};',start)+3),ctx);
+  assert.match(ctx.adminOverrideTask('sample','status','completed'),/Cannot complete/);
+});
+
+test('page selection survives reload and is scoped to the user, role and list',()=>{
+  const js=readFileSync('assets/record-pages.js','utf8');
+  const store=new Map();
+  const sessionStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  const load=owner=>vm.runInNewContext('(()=>{'+js.slice(js.indexOf('const pages ='),js.indexOf('function pageRecords'))+
+    'owner=account;return {savePage,savedPage}})()',{sessionStorage,account:owner});
+  load('a|writer').savePage('tasks',2);
+  assert.equal(load('a|writer').savedPage('tasks'),2);
+  assert.equal(load('a|writer').savedPage('messages'),1);
+  assert.equal(load('a|employer').savedPage('tasks'),1);
+  assert.equal(load('b|writer').savedPage('tasks'),1);
+  load('a|writer').savePage('tasks',1);
+  assert.equal(load('a|writer').savedPage('tasks'),1);
+});
+
 test('even an early-return sidebar renders five mobile controls for each role', () => {
   const nav = {};
   const ctx = {buildSidebar:noop,document:{getElementById:id=>id==='mobile-app-nav'?nav:null},

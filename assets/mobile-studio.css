@@ -249,6 +249,14 @@ body.dark-mode #app-shell {
   #app-shell #page-message-room .message-room-composer .btn { width:46px; height:46px; padding:0; border-radius:16px }
   #app-shell #page-message-room .message-room-composer .btn span { display:none }
   #app-shell #page-message-room .message-room-composer textarea { width:100%; max-height:24dvh }
+  /* Leave room for the composer when the browser pans above a keyboard. */
+  #app-shell #page-message-room.active .message-room-shell { box-sizing:border-box }
+  #app-shell #page-message-room.active .message-room-body { min-height:0; padding-bottom:12px }
+  #app-shell #page-message-room.active .message-room-thread { min-height:0; flex:1 1 0; overflow-y:auto }
+  @media (max-height:540px) {
+    #app-shell #page-message-room.active .message-room-shell:not(.chat-typing) { height:calc(100dvh - 22px) }
+    #app-shell #page-message-room.active .message-room-head { padding-block:5px }
+  }
   #app-shell .page .message-conversation-card { padding:12px; border-radius:16px }
   #app-shell .page .message-conversation-list { max-height:none; overflow:visible }
   #app-shell .page .jw-message-search input { min-height:46px }
