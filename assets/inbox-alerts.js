@@ -1,4 +1,4 @@
-// One audio path for toasts, chat and the notification centre. No network audio.
+// Same-origin clips, with local oscillator cues if audio is unavailable.
 const jwAlerts = (() => {
   const tones = {
     message:['Incoming message',590,830], sent:['Message sent',980,740],
@@ -17,6 +17,12 @@ const jwAlerts = (() => {
   function kind(type,title=''){
     if(/failed|could not|unable to|error:/i.test(title))return 'error';
     if(/^(please |you cannot|this task is not eligible)/i.test(title))return 'warning';
+    if(/^(cannot |check assignment|cancelled orders cannot)|payment (pending|required|not confirmed)/i.test(title))return 'warning';
+    if(/payment request|complete payment|request created|STK\/payment/i.test(title))return 'general';
+    if(/reminder|overdue|now late/i.test(title))return 'reminder';
+    if(/new review received|review posted/i.test(title))return 'review';
+    if(/new task request|task request sent/i.test(title))return 'bid';
+    if(/ready for review/i.test(title))return 'submitted';
     if(/deadline|extension/i.test(title))return 'deadline';
     if(/dispute/i.test(title))return 'dispute';
     if(/rating|rated/i.test(title))return 'review';
@@ -24,7 +30,7 @@ const jwAlerts = (() => {
     if(/completed|approved work|marked complete/i.test(title))return 'completed';
     if(/revision/i.test(title))return 'revision';
     if(/wallet|withdrawal|deposit/i.test(title))return 'wallet';
-    if(/payment|\bpaid\b/i.test(title))return 'paid';
+    if(/payment (confirmed|received|successful|completed)|marked (as )?paid|\bpaid in full\b/i.test(title))return 'paid';
     if(/assigned|assignment received/i.test(title))return 'assigned';
     if(/submitted|submission received/i.test(title))return 'submitted';
     if(/\bbid\b/i.test(title))return 'bid';
@@ -35,6 +41,25 @@ const jwAlerts = (() => {
   const muted=()=>{try{return localStorage.getItem(pref())==='1'}catch{return false}};
   let ctx, queued, timer, session='', lastSeen=new Set(), ready=false;
   const played=new Map();
+  const buffers=new Map();
+  let active, sequence=0;
+  function stopClip(){
+    sequence++;
+    if(active){active.stop();active=null}
+  }
+  function clip(key){
+    if(!buffers.has(key)){
+      const pending=window.fetch('/assets/sounds/'+key+'.mp3')
+        .then(response=>{
+          if(!response.ok)throw Error('Sound unavailable');
+          return response.arrayBuffer();
+        })
+        .then(bytes=>ctx.decodeAudioData(bytes))
+        .catch(error=>{buffers.delete(key);throw error});
+      buffers.set(key,pending);
+    }
+    return buffers.get(key);
+  }
   function unlock(){
     if(muted())return;
     try{
@@ -57,11 +82,38 @@ const jwAlerts = (() => {
     const key=kind(type);
     if(!ctx||ctx.state!=='running'){
       if(key!=='login')queued=key;
+      else if(ctx?.state==='suspended')unlockLogin();
       return;
     }
     const now=ctx.currentTime;
     if(!preview && now-(played.get(key)??-10)<(key==='message'?0.45:1.6))return;
     played.set(key,now);
+    if(window.fetch && ctx.decodeAudioData && ctx.createBufferSource){
+      const request=++sequence, user=owner();
+      const current=()=>request===sequence && user===owner() && !muted() && ctx.state==='running' && ctx.currentTime-now<4;
+      return clip(key).then(buffer=>{
+        if(!current())return;
+        const source=ctx.createBufferSource();
+        source.buffer=buffer;
+        const gain=ctx.createGain();
+        gain.gain.value=0.55;
+        source.connect(gain).connect(ctx.destination);
+        if(active)active.stop();
+        active=source;
+        source.onended=()=>{if(active===source)active=null};
+        source.start();
+      }).catch(()=>{if(current())fallback(key)});
+    }
+    fallback(key);
+  }
+  function unlockLogin(){
+    const request=++sequence, user=owner(), started=Date.now();
+    ctx.resume().then(()=>{
+      if(ctx.state==='running' && request===sequence && user===owner() && Date.now()-started<4000)play('login');
+    }).catch(()=>{});
+  }
+  function fallback(key){
+    const now=ctx.currentTime;
     const gap=key==='message'?0.085:key==='deadline'?0.19:0.125;
     tones[key].slice(1).forEach((frequency,i)=>{
       const note=ctx.createOscillator(), gain=ctx.createGain(), start=now+i*gap;
@@ -75,6 +127,7 @@ const jwAlerts = (() => {
     });
   }
   function reset(logout=false){
+    stopClip();
     if(logout && session)try{sessionStorage.removeItem('jw:shown:'+session)}catch{}
     clearTimeout(timer);session='';lastSeen.clear();ready=false;queued=null;played.clear();
     const box=document.getElementById('jw-chat-unread');
@@ -95,9 +148,9 @@ const jwAlerts = (() => {
     }
     mute.onclick=()=>{
       try{localStorage.setItem(pref(),muted()?'0':'1')}catch{return}
-      queued=null;sync();if(!muted())unlock();
+      queued=null;stopClip();sync();if(!muted())unlock();
     };
-    preview.onclick=()=>{queued=null;unlock();play(settings.querySelector('select').value,true)};
+    preview.onclick=()=>{queued=null;stopClip();unlock();play(settings.querySelector('select').value,true)};
     settings.ontoggle=sync;
     sync();
     const area=document.createElement('div');
@@ -164,7 +217,8 @@ const jwAlerts = (() => {
   function schedule(){
     if(!owner())return;
     if(session!==owner()){
-      reset();session=owner();
+      if(session)reset();
+      session=owner();
       try{lastSeen=new Set(JSON.parse(sessionStorage.getItem('jw:shown:'+session)||'[]'))}catch{}
     }
     ready=true;

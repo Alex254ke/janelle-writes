@@ -15706,7 +15706,6 @@ async function finishSecureAuthSession(session, options = {}) {
   localStorage.removeItem('jw_google_role');
   cleanAuthReturnUrl();
   document.getElementById('auth-screen').style.display = 'none';
-  playSound('login');
   launchApp();
 
   (async () => {
@@ -16033,7 +16032,7 @@ async function verify2FA() {
       throw error || new Error('Verification did not return a session.');
     }
 
-    notify('✅ Email verified. Welcome to Janelle Writes!', 'login');
+    notify('✅ Email verified. Welcome to Janelle Writes!', null);
     await finishSecureAuthSession(data.session, { intent: 'signup', role: _pending2FA.role });
     _pending2FA = null;
   } catch (err) {
@@ -16903,7 +16902,7 @@ function launchApp(options = {}) {
   navigate(initialRoute.page, { skipHistory: true });
   initBackButtonGuard(initialRoute.page);
   initSessionGuard();
-  if (!options.silentWelcome) notify('✦ Welcome, ' + currentUser.name + '!');
+  if (!options.silentWelcome) notify('✦ Welcome, ' + currentUser.name + '!', null);
   subscribeRealtime();
   setTimeout(showRealtimeNotificationPromptIfNeeded, 900);
   startLateTaskWatcher();
@@ -19485,7 +19484,7 @@ function confirmDispute() {
       updateBadges();
       renderEmpTasks();
       renderWriterTasks();
-      notify('⚖️ Dispute opened for ' + id, 'message');
+      notify('⚖️ Dispute opened for ' + id, 'dispute');
       navigate('disputes');
     })
     .catch(err => {
@@ -20931,7 +20930,7 @@ function subscribeRealtime() {
           sendRealtimeNotification('New work posted', `${newRow.id}: ${newRow.subject || 'A new order is available.'}`);
         }
         if (currentUser?.role === 'writer' && sameEmail(newRow.taken_by, currentUser.email)) {
-          notify('📌 New task assigned to you: ' + newRow.id, 'order');
+          notify('📌 New task assigned to you: ' + newRow.id, 'assigned');
           sendRealtimeNotification('New task assigned', `${newRow.id} has been assigned to you.`);
         }
       } else if (eventType === 'UPDATE') {
@@ -23508,10 +23507,9 @@ const _jwNotifyOrigLaunchApp = launchApp;
 launchApp = function(options = {}) {
   _jwNotifyOrigLaunchApp(options);
 
-  // Login sound and notification permission prompt for student/admin accounts.
+  // Notification permission prompt for student/admin accounts.
   if (jwRoleNeedsBrowserNotifications()) {
     setTimeout(() => {
-      playSound('login');
       jwPromptNotificationsForStudentOrAdmin();
     }, 600);
   }
@@ -23906,7 +23904,7 @@ function submitWriterBid(taskId) {
   const ratings = saveTaskWorkflowMeta(t, { __bids: [...bids, bid] });
   dbUpdateTask(t.id, { ratings }).then(() => {
     t.ratings = ratings;
-    notify('✓ Task request sent to employer.', 'message');
+    notify('✓ Task request sent to employer.', 'bid');
     closeModal('modal-take-order');
     renderAvailableOrders();
     updateBadges();
@@ -24857,7 +24855,7 @@ submitWriterBid = async function(taskId) {
       if (!error && data) {
         t.ratings = data;
         setLoading(false);
-        notify('✓ Task request sent. The task remains available until assigned.', 'message');
+        notify('✓ Task request sent. The task remains available until assigned.', 'bid');
         closeModal('modal-take-order');
         renderAvailableOrders();
         updateBadges();
@@ -24884,7 +24882,7 @@ submitWriterBid = async function(taskId) {
     await dbUpdateTask(t.id, { ratings });
     t.ratings = ratings;
     setLoading(false);
-    notify('✓ Task request sent. The task remains available until assigned.', 'message');
+    notify('✓ Task request sent. The task remains available until assigned.', 'bid');
     closeModal('modal-take-order');
     renderAvailableOrders();
     updateBadges();
@@ -26147,7 +26145,7 @@ async function openStudentAdminMessages() {
         upsertLocalTask(saved);
         tasks = dedupeTasks(tasks);
         task = saved;
-        notify('💬 Student admin message thread opened.', 'message');
+        notify('💬 Student admin message thread opened.', null);
       } catch (err) {
         setLoading(false);
         console.warn('Could not create student support thread:', err);
@@ -27739,7 +27737,6 @@ finishSecureAuthSession = async function(session, options = {}) {
   const authScreen = document.getElementById('auth-screen');
   if (authScreen) authScreen.style.display = 'none';
 
-  playSound('login');
   launchApp();
 
   (async () => {
@@ -28322,7 +28319,6 @@ finishSecureAuthSession = async function(session, options = {}) {
   const authScreen = document.getElementById('auth-screen');
   if (authScreen) authScreen.style.display = 'none';
 
-  playSound('login');
   launchApp();
 
   (async () => {
@@ -35461,11 +35457,15 @@ function jwPrepareAdminLogin(message = '') {
 const _jwCoherentFinishAuth = finishSecureAuthSession;
 finishSecureAuthSession = async function(session, options = {}) {
   const result = await _jwCoherentFinishAuth.apply(this, arguments);
-  if (!jwIsAdminPath()) return result;
+  if (!jwIsAdminPath()) {
+    if (result && currentUser) playSound('login');
+    return result;
+  }
   if (result && isJwAdmin()) {
     buildSidebar();
     buildTopbar();
     jwRestoreAdminDestination();
+    playSound('login');
     return true;
   }
   if (result || session?.user) {

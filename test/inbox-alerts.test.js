@@ -87,6 +87,25 @@ test('live alert deduplicates, hidden alerts catch up and accounts have separate
   f.env.currentUser.email='second@test';f.sync();
   assert.equal(f.toasts[1].body,'1 unread message · 1 unread notification');
 });
+test('only confirmed sign-ins play login, not session restores or denied access',async()=>{
+  const start=html.indexOf('finishSecureAuthSession = async function',html.indexOf('const _jwCoherentFinishAuth'));
+  const sounds=[];
+  const ctx={currentUser:{},playSound:key=>sounds.push(key),jwIsAdminPath:()=>false,
+    _jwCoherentFinishAuth:async()=>true,isJwAdmin:()=>true,buildSidebar(){},buildTopbar(){},
+    jwRestoreAdminDestination(){},jwPrepareAdminLogin(){},notify(){},localStorage:{removeItem(){}}};
+  vm.runInNewContext(html.slice(start,html.indexOf('\n};',start)+3),ctx);
+  await ctx.finishSecureAuthSession();
+  ctx.jwIsAdminPath=()=>true;
+  await ctx.finishSecureAuthSession();
+  ctx.isJwAdmin=()=>false;
+  await ctx.finishSecureAuthSession();
+  ctx.jwIsAdminPath=()=>false;
+  ctx._jwCoherentFinishAuth=async()=>false;
+  await ctx.finishSecureAuthSession();
+  assert.deepEqual(sounds,['login','login']);
+  assert.equal(html.match(/playSound\('login'\)/g).length,2);
+});
+
 test('every sound has distinct notes, respects mute, and waits for interaction',()=>{
   const {app,env,notes}=fixture();
   app.play('message');assert.equal(notes.length,0);
@@ -101,4 +120,51 @@ test('every sound has distinct notes, respects mute, and waits for interaction',
   env.localStorage.setItem('jw:muted:user@test','1');
   app.play('paid',true);assert.equal(notes.length,0);
   assert.equal(app.kind('general','Deadline extension'),'deadline');
+});
+
+test('alerts distinguish incoming work and confirmed money from requests',()=>{
+  const {app}=fixture();
+  for(const [title,key] of [
+    ['New task request','bid'],['Task assigned to you','assigned'],
+    ['New review received','review'],['Task ready for review','submitted'],
+    ['Deadline reminder','reminder'],['Payment request sent.','general'],
+    ['Order payment confirmed','paid'],['Payment failed','error']
+  ]) assert.equal(app.kind('general',title),key);
+});
+
+test('sound previews use distinct cached files, cancel stale loads and recover from offline failures',async()=>{
+  const {app,env,notes}=fixture();
+  const played=[],files=new Set();
+  let calls=0,stops=0;
+  env.window.fetch=async url=>{
+    calls++;
+    const bytes=readFileSync(new URL('..'+url,import.meta.url));
+    files.add(bytes.toString('base64'));
+    return {ok:true,arrayBuffer:async()=>url};
+  };
+  Object.assign(env.window.AudioContext.prototype,{
+    decodeAudioData:async url=>url,
+    createBufferSource:()=>({connect:g=>g,start(){played.push(this.buffer)},stop(){stops++}})
+  });
+  app.unlock();
+  for(const key of Object.keys(app.tones)){
+    await app.play(key,true);
+    assert.equal(played.at(-1),'/assets/sounds/'+key+'.mp3');
+  }
+  assert.equal(files.size,Object.keys(app.tones).length);
+  assert.equal(stops,played.length-1);
+  await Promise.all([app.play('sent',true),app.play('message',true)]);
+  assert.equal(played.length,files.size+1);
+  assert.equal(calls,files.size);
+  const loading=app.play('login',true);
+  app.reset(true);
+  await loading;
+  assert.equal(played.length,files.size+1);
+  const offline=fixture();
+  offline.env.window.fetch=async()=>({ok:false});
+  Object.assign(offline.env.window.AudioContext.prototype,{decodeAudioData(){},createBufferSource(){}});
+  offline.app.unlock();
+  await offline.app.play('message');
+  assert.deepEqual(offline.notes,[590,830]);
+  assert.deepEqual(notes,[]);
 });
