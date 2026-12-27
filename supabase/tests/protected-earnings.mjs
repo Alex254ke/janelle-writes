@@ -21,7 +21,7 @@ create table jw_admin_audit_log(actor_auth_id uuid,actor_email text,action text,
 create table jw_commission_ledger(task_id text,order_total numeric,commission_rate numeric,commission_amt numeric,writer_payout numeric,writer_email text,writer_name text,employer_email text,employer_name text,status text,released_at timestamptz);
 alter table jw_tasks add column order_type text, add column payhero_reference text;
 set test.who='admin';
-insert into jw_tasks(id,status,payment) values('old','completed','paid');`);
+insert into jw_tasks(id,status,payment) values('old','completed','paid'),('JW-D-UB8-0009','completed','paid');`);
 const old=await one("select * from jw_tasks where id='old'");
 const ops=load('20261218140000_operations');
 await exec(ops.slice(ops.indexOf('create table'),ops.indexOf('alter table')));
@@ -133,4 +133,11 @@ await assert.rejects(exec("select jw_release_action(array['till'],'paid','TEST12
 assert.equal((await one("select state from jw_release_rows() where task_id='till'")).state,'processing');
 assert.deepEqual(await one("select * from jw_tasks where id='old'"),old);
 console.log('Till verification, duplicate receipt across orders and rollback passed');
+const fixture=await one("select * from jw_tasks where id='JW-D-UB8-0009'");
+await exec(load('20261230090000_exclude_qa_payout'));
+await assert.rejects(exec("select jw_record_payout('JW-D-UB8-0009','writer',9500,'TEST999999')"),/QA only/);
+assert.deepEqual(await one("select * from jw_tasks where id='JW-D-UB8-0009'"),fixture);
+assert.equal(await one("select * from jw_payout_receipts where task_id='JW-D-UB8-0009'"),undefined);
+await exec("select jw_record_payout('old','writer',9500,'TEST999999')");
+console.log('Non-billable receipt blocked; ordinary historical order unaffected');
 }catch(e){console.error(e.message,e.where?.slice(-400),e.stack?.slice(0,260));process.exitCode=1}finally{await db.close()}

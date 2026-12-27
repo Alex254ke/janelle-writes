@@ -14799,8 +14799,8 @@ body.dark-mode .jw-live-indicator {
 
 <link rel="stylesheet" href="/assets/operations.css">
 <link rel="stylesheet" href="/assets/earnings.css">
-<script src="/assets/operations.js?v=7"></script>
-<script src="/assets/earnings.js"></script>
+<script src="/assets/operations.js?v=8"></script>
+<script src="/assets/earnings.js?v=2"></script>
 <link rel="stylesheet" href="/assets/inbox-alerts.css?v=chat3">
 <script src="/assets/inbox-alerts.js"></script>
 <link rel="stylesheet" href="/assets/bid-chat.css">
@@ -21498,8 +21498,10 @@ function isCommissionAdmin() {
 
 function calcCommission(total) {
   const gross = Number(total || 0);
-  const commission = Math.round(gross * COMMISSION_RATE);
-  const payout = Math.max(0, gross - commission);
+  const cents = Math.round(gross * 100);
+  const feeCents = Math.round(cents * Math.round(COMMISSION_RATE * 100) / 100);
+  const commission = feeCents / 100;
+  const payout = Math.max(0, cents - feeCents) / 100;
   return {
     gross,
     commission,
@@ -21511,6 +21513,12 @@ function calcCommission(total) {
 
 function taskCommission(t) {
   const c = calcCommission(Number(t?.total || 0));
+  if (['unpaid','pending_review'].includes(t?.payment) && !t.commission_paid) return c;
+  const recorded = Number(t?.writer_payout);
+  if (recorded > 0 && recorded <= c.gross) {
+    c.payout = recorded;
+    c.commission = Math.round((c.gross-recorded)*100)/100;
+  }
   return {
     gross: c.gross,
     commission: Number(t?.commission_amount || 0) > 0 ? Number(t.commission_amount) : c.commission,
@@ -21527,15 +21535,15 @@ function commBreakdownHtml(total, label = 'Your payout') {
       <div class="payout-breakdown-title">💰 Payment Breakdown</div>
       <div class="payout-row">
         <span class="pr-label">Order total paid by employer</span>
-        <span class="pr-amount">KES ${c.gross.toLocaleString()}</span>
+      <span class="pr-amount">${opsMoney(c.gross)}</span>
       </div>
       <div class="payout-row pr-commission">
         <span class="pr-label">Platform fee (${c.pct})</span>
-        <span class="pr-amount">− KES ${c.commission.toLocaleString()}</span>
+      <span class="pr-amount">− ${opsMoney(c.commission)}</span>
       </div>
       <div class="payout-row pr-total">
         <span class="pr-label">${label}</span>
-        <span class="pr-amount">KES ${c.payout.toLocaleString()}</span>
+      <span class="pr-amount">${opsMoney(c.payout)}</span>
       </div>
     </div>`;
 }
@@ -21674,7 +21682,7 @@ renderEmpPaySummary = function() {
       <strong>KES ${totalPaid.toLocaleString()}</strong>
     </div>
     <div style="display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px solid rgba(217,181,107,.18);">
-      <span style="color:var(--muted);">Platform fee (${Math.round(COMMISSION_RATE*100)}%)</span>
+      <span style="color:var(--muted);">Recorded platform fees</span>
       <strong style="color:#a77c20;">KES ${totalComm.toLocaleString()}</strong>
     </div>
     <div style="display:flex;justify-content:space-between;font-size:13px;padding:5px 0;">
@@ -21723,7 +21731,7 @@ renderEmpInvoice = function() {
     const row = document.createElement('div');
     row.className = 'invoice-row';
     row.dataset.invoiceCommissionRow = '1';
-    row.innerHTML = `<span class="label">Platform Commission (${Math.round(COMMISSION_RATE*100)}% of paid)</span><span class="amount" style="color:#a77c20;font-size:16px;">KES ${paidComm.toLocaleString()}</span>`;
+    row.innerHTML = `<span class="label">Recorded platform fees</span><span class="amount" style="color:#a77c20;font-size:16px;">${opsMoney(paidComm)}</span>`;
     const outstanding = totalsEl.querySelector('.invoice-row.total');
     if (outstanding) totalsEl.insertBefore(row, outstanding);
   } else if (totalsEl) {
@@ -22429,6 +22437,7 @@ function writerVisibleRate(t) {
 function writerVisiblePayout(t) {
   const pages = Number(t?.pages || 0);
   if (isStudentTask(t)) return pages * JW_STANDARD_STUDENT_WRITER_RATE_KES;
+  if (['unpaid','pending_review'].includes(t?.payment) && !t.commission_paid) return taskCommission(t).payout;
   const storedPayout = Number(t?.writer_payout || 0);
   return storedPayout > 0 ? storedPayout : Number(t?.total || 0);
 }

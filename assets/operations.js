@@ -13,6 +13,18 @@ function opsTrainingOrder(t){
     (t.student_order || t.order_type==='international_student') &&
     t.subject==='QA TEST ONLY — student workflow review';
 }
+// This funded test has a real checkout: retain it in collections and invoices.
+function opsTestPayout(t){
+  return t?.id==='JW-D-UB8-0009';
+}
+function opsPayoutState(t,release,method){
+  if(release)return release.state;
+  if(method==='External transfer')return 'paid';
+  if(method==='Wallet credit')return 'credited';
+  if(opsTestPayout(t))return 'qa';
+  if(t.status!=='completed'||t.payment!=='paid'||!(Number(t.writer_payout)>0)||hasOpenDispute(t))return 'held';
+  return Date.parse(t.created_at)>=Date.parse('2026-12-18T13:36:00Z')?'legacyDue':'history';
+}
 function opsCharges(rows){
   const sums=new Map();
   let missing=0;
@@ -157,10 +169,11 @@ async function jwOperations(page){
         t.settled=credit?.writer===t.taken_by?.toLowerCase()?credit?.method:null;
         t.release=states?.get(t.id);
         t.funding=writer&&t.payment==='paid'?'Funded':t.payment;
-        t.eligible=!!states&&!t.release&&!credit&&t.status==='completed'&&t.payment==='paid'&&t.taken_by&&Number(t.writer_payout)>0&&!hold.has(t.id)&&!hasOpenDispute(t);
-        t.legacy=t.eligible && Date.parse(t.created_at)<Date.parse('2026-12-18T13:36:00Z');
-        t.due=t.release?['requested','available','processing','failed'].includes(t.release.state):t.eligible&&!t.legacy;
-        t.payoutLabel=t.release?jwFunds.labels[t.release.state]:t.settled||(t.legacy?'Verify history':t.due?'Due':'On hold');
+        const state=opsPayoutState(t,t.release,t.settled);
+        t.eligible=!!states&&!t.release&&!credit&&!!t.taken_by&&!hold.has(t.id)&&['legacyDue','history'].includes(state);
+        t.legacy=t.eligible&&state==='history';
+        t.due=t.release?['requested','available','processing','failed'].includes(state):t.eligible&&state==='legacyDue';
+        t.payoutLabel=jwFunds.labels[!t.release&&hold.has(t.id)&&!opsTestPayout(t)&&!credit?'held':state];
         t.label=(student?'Student':t.posted_by_name||'Employer')+' → '+(t.taken_by_name||'Unassigned');
         if(t.taken_by){
           const key=JSON.stringify([t.posted_by,t.taken_by]).toLowerCase();
@@ -176,7 +189,7 @@ async function jwOperations(page){
         jwFunds.render(centre,orders.filter(t=>t.release&&!t.training).map(t=>jwFunds.combine(t,t.release,t.settled,true)),true,()=>jwOperations(page));
         if(!states)centre.querySelector('[role=status]').textContent='Preview only · Payment actions are unavailable until the database upgrade.';
         modes['Completed · unpaid and unassigned']=needsOrderRecordReview;
-        modes['QA records (non-billable)']=t=>t.training;
+        modes['QA records (non-billable)']=t=>t.training||opsTestPayout(t);
       }
       if(!admin)filter.hidden=true;
       filter.innerHTML=Object.keys(modes).map(k=>'<option>'+k+'</option>').join('');
@@ -217,7 +230,7 @@ async function jwOperations(page){
           return `<button data-mode="${k}" class="${filter.value===k?'on':''}">${k} · ${group.length}<strong>${k==='Writer due'?opsMoney(total(group,'net')):opsCharges(group)}</strong></button>`
         }).join('')}</div>`:'';
         const grouped=filter.value==='Partner invoices';
-        const items=training?orders.filter(t=>t.training&&match(t.id+' '+t.subject)):grouped?[...new Set(rows.map(t=>t.pair).filter(Boolean))]:rows.filter(modes[filter.value]);
+        const items=training?orders.filter(t=>modes[filter.value](t)&&match(t.id+' '+t.subject)):grouped?[...new Set(rows.map(t=>t.pair).filter(Boolean))]:rows.filter(modes[filter.value]);
         list(items,t=>grouped?`<article><div><b>${esc(t.label)}</b><small>INV-${esc(t.id)} · ${t.rows.length} orders</small></div>
           <button data-invoice="${t.rows[0].i}">View invoice</button></article>`:
           training?`<article><div><b>${esc(t.id)}</b><small>${esc(t.subject)} · QA only · Not billable</small></div></article>`:

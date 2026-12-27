@@ -2,7 +2,8 @@
 const jwFunds=(()=>{
   const labels={unfunded:'Awaiting funding',funded:'Funded',review:'Awaiting approval',revision:'Revision hold',
     disputed:'Dispute hold',blocked:'Needs review',clearing:'Pending clearance',available:'Available',
-    requested:'Ready for M-Pesa',processing:'Processing',failed:'Transfer failed',paid:'Paid',history:'Historical'};
+    requested:'Ready for M-Pesa',processing:'Processing',failed:'Transfer failed',paid:'Paid',
+    credited:'Wallet credit',history:'Verify history',legacyDue:'Due · manual payout',held:'On hold',qa:'QA only · No payout'};
   const time=r=>r.state==='review'?r.review_until:r.state==='clearing'?r.clear_at:null;
   const money=n=>opsMoney(n);
   function remaining(end,offset){
@@ -115,7 +116,8 @@ const jwFunds=(()=>{
     draw();
   }
   function combine(t,r,method,admin){
-    return {...(r||{task_id:t.id,state:method==='External transfer'?'paid':'history',method:method||'Check historical records'}),
+    const state=opsPayoutState(t,r,method);
+    return {...(r||{task_id:t.id,state,method:state==='legacyDue'?'Handled by admin, not withdrawable':state==='paid'?method:null}),
       gross:Number(t.total),net:taskCommission(t).payout,subject:t.subject||t.id,
       partner:admin?t.taken_by_name||t.taken_by||'Unassigned':t.student_order?'Student':t.posted_by_name||'Employer'};
   }
@@ -127,7 +129,7 @@ const jwFunds=(()=>{
     box.textContent='Loading order earnings…';
     try{
       const [states,orders,credits]=await Promise.all([rows(),
-        opsAll(()=>_sb.from('jw_tasks').select('id,subject,status,total,writer_payout,commission_amount,commission_rate,student_order,posted_by_name')
+        opsAll(()=>_sb.from('jw_tasks').select('id,subject,status,payment,created_at,disputes,total,writer_payout,commission_amount,commission_rate,student_order,posted_by_name')
           .eq('taken_by',user.email.toLowerCase()).is('duplicate_of',null).order('created_at',{ascending:false}).order('id')),
         opsAll(()=>_sb.rpc('jw_settlements').order('task_id'))]);
       if(!box.isConnected||currentUser!==user)return;
