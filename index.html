@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Janelle Writes · Payment preview</title>
+<link rel="stylesheet" href="/assets/earnings.css">
+<style>
+body{margin:0 auto;max-width:1120px;padding:clamp(12px,3vw,36px);background:linear-gradient(120deg,#f1f9f7,#f3f1ff);color:#16283f;font:15px/1.5 system-ui}*{box-sizing:border-box}nav,aside{display:flex;gap:10px;align-items:center;flex-wrap:wrap}nav{margin-bottom:18px}nav b{font:700 24px Georgia;margin-right:auto}em{color:#00786b}button,input,select{font:inherit;padding:10px 13px;border:1px solid #cad8e3;border-radius:11px;background:white;color:inherit;cursor:pointer}button[aria-pressed=true],button.on{background:#155b57;color:white}aside{border:1px solid #d6ddeb;background:#ffffffbd;padding:16px;border-radius:16px}aside small{width:100%;font-weight:650;color:#4d457c}aside select{max-width:100%}dialog{max-width:min(410px,84vw);border:0;border-radius:16px;padding:24px;color:inherit}dialog::backdrop{background:#11283999}dialog input{width:100%;margin-top:10px}dialog button{margin-right:8px}#log{color:#275454;min-height:1.5em}button:disabled{opacity:.45;cursor:default}
+</style>
+<nav><b>Janelle <em>Writes!</em></b><button id="writer">Writer wallet</button><button id="admin">Admin centre</button><button id="reset">Reset</button></nav>
+<aside><small>INTERACTIVE PREVIEW · Sample orders only. No money moves. Use made-up numbers and receipts.</small>
+<select id="order" aria-label="Sample order"></select><button id="step"></button><button id="rev">Request revision</button><button id="hold">Dispute</button><button id="day">+24 h</button><button id="week">+168 h</button></aside>
+<p id="log" role="status"></p><main></main>
+<script src="/assets/operations.js"></script><script src="/assets/earnings.js"></script><script src="/preview.js"></script></html>
