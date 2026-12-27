@@ -13,7 +13,10 @@ export function notice(event,t){
   const footer=assigned?'You received this update because you’re the assigned writer.':'You received this update because you placed this order.';
   // Never turn a customer-provided topic into a link in a transactional email.
   const topic=clean(t.subject).replace(/\S*(?:https?:|www\.|@|\.[a-z]{2,}\b)\S*/gi,'[see order]');
-  const rows=[['Order',id],['Subject',topic],['Pages',clean(t.pages)],['Deadline',clean(t.deadline).replace(/(\d)T(\d)/,'$1 $2')]];
+  const deadline = t.deadline_at
+    ? new Date(Date.parse(t.deadline_at) + 3 * 3600000).toISOString().slice(0,16).replace('T',' ') + ' EAT'
+    : clean(t.deadline).replace(/(\d)T(\d)/,'$1 $2') + (clean(t.deadline).length === 10 ? ' · Time not set' : '');
+  const rows=[['Order',id],['Subject',topic],['Pages',clean(t.pages)],['Deadline',deadline]];
   // The database creates this event in the order transaction, before delivery retries.
   if (Number.isFinite(Date.parse(event.created_at))) {
     const time = new Intl.DateTimeFormat('en-GB', {
@@ -49,7 +52,7 @@ export default {async fetch(req){
     const path='jw_mail_events?id='+eq(id);
     const [event]=await rest(path+'&sent_at=is.null&attempts=lt.5&next_attempt=lte.now()');
     if(!event || Date.now()-Date.parse(event.created_at)>23*3600000) return json(409,{});
-    const [t]=await rest('jw_tasks?select=id,subject,pages,deadline,status,posted_by,taken_by,duplicate_of,assignment_stamp:ratings->>__assigned_from_bid_at&id='+eq(event.task_id));
+    const [t]=await rest('jw_tasks?select=id,subject,pages,deadline,deadline_at,status,posted_by,taken_by,duplicate_of,assignment_stamp:ratings->>__assigned_from_bid_at&id='+eq(event.task_id));
     const [u]=await rest('jw_users?select=role,email&auth_id=not.is.null&email='+eq(event.recipient));
     const assigned=event.kind==='assigned';
     if(!u||!t||t.duplicate_of||['completed','cancelled'].includes(t.status)||

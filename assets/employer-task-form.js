@@ -25,10 +25,7 @@
       files:field('instruction-file-list')?.children.length ? `${field('instruction-file-list').children.length} ${field('instruction-file-list').children.length === 1 ? 'file' : 'files'} attached` : 'No files added',
       breakdown:pages && value('emp-price') !== '' ? `${number(pages)} ${pages === 1 ? 'page' : 'pages'} × KES ${number(rate)} per page` : 'Calculated from your page count and rate.'
     };
-    if (value('emp-deadline')) {
-      const deadline = new Date(value('emp-deadline'));
-      if (!Number.isNaN(deadline.getTime())) details.deadline = deadline.toLocaleString(undefined, { dateStyle:'medium', timeStyle:'short' });
-    }
+    if (value('emp-deadline')) details.deadline = fmtDeadline(value('emp-deadline'));
     const writer = field('emp-preferred-writer');
     if (writer?.value) details.writer = writer.selectedOptions[0]?.textContent.split(' — ')[0] || 'Preferred writer';
     Object.entries(details).forEach(([key, text]) => setText(mounted.summary.querySelector(`[data-task-preview="${key}"]`), text));

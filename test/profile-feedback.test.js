@@ -77,7 +77,7 @@ test('only new notifications for the open order trigger a fresh detail read',()=
 test('only assigned writers can rate a completed order from My Tasks',()=>{
   const pos=html.indexOf('function jwWriterTaskRow(');
   const ctx={currentUser:{role:'writer',email:'writer'},jwWriterTaskStatusGroup:()=>'completed',
-    escJS:String,esc:String,fmtDate:String,hasOpenDispute:()=>false,getTaskRatings:t=>t.ratings||{}};
+    escJS:String,esc:String,fmtDate:String,fmtDeadline:String,hasOpenDispute:()=>false,getTaskRatings:t=>t.ratings||{}};
   runInNewContext(source+html.slice(pos,html.indexOf('\n}',pos)+2),ctx);
   const row={id:'qa',taken_by:'writer',posted_by:'owner',status:'completed'};
   assert.ok(ctx.jwWriterTaskRow(row).includes("openRatingModal('qa','employer')"));

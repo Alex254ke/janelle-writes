@@ -114,7 +114,7 @@ test('a background tab respects newer activity without disabling idle logout', (
 test('employer action expansion follows order id, not row position', () => {
   const tbody = {querySelectorAll:()=>[{closest:()=>({querySelector:()=>({textContent:'B'})})}]};
   const ctx = {document:{getElementById:()=>tbody},myTaskList:()=>[{id:'A'},{id:'B'}],
-    _empTaskFilter:'all',esc:String,escJS:String,parseSubmittedFiles:()=>[],fmtDate:noop,
+    _empTaskFilter:'all',esc:String,escJS:String,parseSubmittedFiles:()=>[],fmtDate:noop,fmtDeadline:noop,
     statusBadgeForTask:noop,payBadge:noop,taskVisibleAmountText:noop,hasOpenDispute:noop,
     canCancelTask:noop,updateBadges:noop};
   vm.runInNewContext(source('renderEmpTasks'),ctx);

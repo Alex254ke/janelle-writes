@@ -13772,7 +13772,7 @@ body.dark-mode .jw-live-indicator {
             <option value="Vancouver">Vancouver</option><option value="Chicago">Chicago</option>
             <option value="IEEE">IEEE</option><option value="Turabian">Turabian</option><option value="Other">Other</option>
           </select></div>
-        <div class="form-group"><label class="form-label">Deadline</label><input type="datetime-local" class="form-input" id="emp-deadline"></div>
+        <div class="form-group"><label class="form-label">Deadline (EAT, UTC+3)</label><input type="datetime-local" class="form-input" id="emp-deadline"></div>
         <div class="form-group form-full"><label class="form-label">Task Description / Instructions</label><textarea class="form-textarea" id="emp-desc" rows="4" placeholder="Provide detailed instructions, formatting requirements, sources, etc."></textarea></div>
         <div class="form-group form-full"><label class="form-label">Special Requirements</label><input type="text" class="form-input" id="emp-requirements" placeholder="e.g. Include 5 peer-reviewed sources, Turnitin report required"></div>
         <div class="form-group form-full"><label class="form-label">Instruction Link <span style="color:var(--muted);font-weight:600;">(optional)</span></label><input type="url" class="form-input" id="emp-instruction-link" placeholder="https://docs.google.com/... or another secure reference link"><div class="jw-external-tool-note">Use an HTTPS link that the assigned writer is allowed to open. Do not paste private account passwords.</div></div>
@@ -14613,8 +14613,8 @@ body.dark-mode .jw-live-indicator {
       </select>
     </div>
     <div class="form-group" id="resolve-deadline-group" style="display:none;">
-      <label class="form-label">New Deadline</label>
-      <input class="form-input" type="date" id="resolve-new-deadline">
+      <label class="form-label">New Deadline (EAT, UTC+3)</label>
+      <input class="form-input" type="datetime-local" id="resolve-new-deadline">
       <div style="font-size:12px;color:var(--muted);line-height:1.55;margin-top:6px;">
         Use this when the writer selected a time-extension reason, or when both sides agree that more time is needed.
       </div>
@@ -14634,12 +14634,12 @@ body.dark-mode .jw-live-indicator {
 <div class="modal-overlay" id="modal-deadline-extension">
   <div class="modal">
     <div class="modal-title" id="deadline-extension-title">Extend Deadline</div>
-    <div class="modal-sub" id="deadline-extension-sub">Choose a later date and add a short note.</div>
+    <div class="modal-sub" id="deadline-extension-sub">Choose a later date and time and add a short note.</div>
     <input type="hidden" id="deadline-extension-task-id">
     <input type="hidden" id="deadline-extension-mode" value="extend">
     <div class="form-group">
-      <label class="form-label" for="deadline-extension-date">New Deadline</label>
-      <input class="form-input" type="date" id="deadline-extension-date">
+      <label class="form-label" for="deadline-extension-date">New Deadline (EAT, UTC+3)</label>
+      <input class="form-input" type="datetime-local" id="deadline-extension-date">
     </div>
     <div class="form-group">
       <label class="form-label" for="deadline-extension-note" id="deadline-extension-note-label">Note</label>
@@ -14867,7 +14867,7 @@ const SUBMISSIONS_BUCKET = 'jw-submissions';
 const SECURE_PROFILE_API = '/api/auth/profile';
 const JW_SAFE_USER_COLUMNS = 'id,email,name,role,created_at,profile,auth_id,updated_at,is_admin';
 const JW_TASK_SUMMARY_COLUMNS = [
-  'id','subject','level','words','pages','price_per_page','total','style','deadline',
+  'id','subject','level','words','pages','price_per_page','total','style','deadline','deadline_at',
   'description','requirements','order_date','status','payment','mpesa_code','posted_by',
   'posted_by_name','taken_by','taken_by_name','submitted_link','submitted_text',
   'submitted_notes','revision_notes','revision_at','created_at','messages','ratings',
@@ -17380,7 +17380,7 @@ function isPublicAvailableTask(t) {
 }
 
 function taskDeadlineOpenForBids(t, now = Date.now()) {
-  const value = String(t?.deadline || '').trim();
+  const value = String(t?.deadline_at || t?.deadline || '').trim();
   if (!value) return true;
   const dueAt = /^\d{4}-\d{2}-\d{2}$/.test(value)
     ? Date.parse(value + 'T23:59:59')
@@ -17391,6 +17391,30 @@ function taskDeadlineOpenForBids(t, now = Date.now()) {
 function myTaskList() {
   if (!currentUser) return [];
   return tasks.filter(t => taskForEmployer(t, currentUser.email));
+}
+
+// All task forms use Nairobi wall time, regardless of the browser's time zone.
+function deadlineInstant(raw) {
+  if (!raw) return null;
+  const value = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(raw) ? raw + '+03:00' : raw;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+function fmtDeadline(task) {
+  const raw = typeof task === 'string' ? task : task?.deadline_at || task?.deadline;
+  const instant = deadlineInstant(raw);
+  if (!instant) return '—';
+  const date = new Date(instant);
+  const timeZone = 'Africa/Nairobi';
+  const day = date.toLocaleDateString('en-GB', {timeZone, day:'2-digit', month:'short', year:'numeric'});
+  if (raw.length === 10) return day + ' · Time not set';
+  return day + ' · ' + date.toLocaleTimeString('en-GB', {timeZone, hour:'2-digit', minute:'2-digit'}) + ' EAT';
+}
+
+function suggestedDeadline(task) {
+  const base = Date.parse(task.deadline_at || task.deadline + 'T12:00:00+03:00');
+  return new Date(Math.max(base || 0, Date.now()) + (48 + 3) * 3600000).toISOString().slice(0,16);
 }
 
 function fmtDate(s) {
@@ -17445,7 +17469,7 @@ function shouldSendLateReminder(t, when = new Date()) {
 
 function reminderMessageBody(t, type, customNote = '') {
   const subject = t.subject || 'your assigned task';
-  const deadlineText = fmtDate(t.deadline);
+  const deadlineText = fmtDeadline(t);
   if (type === 'late') {
     return `Reminder: Order ${t.id} (${subject}) is now late. Please submit the completed work as soon as possible or message the employer with an update.${customNote ? '\\n\\nEmployer note: ' + customNote : ''}`;
   }
@@ -17604,8 +17628,8 @@ function hasSubmittedWork(t) {
 }
 
 function parseTaskDeadline(t) {
-  if (!t || !t.deadline) return null;
-  const d = new Date(t.deadline);
+  if (!t?.deadline_at && !t?.deadline) return null;
+  const d = new Date(t.deadline_at || t.deadline);
   return isNaN(d.getTime()) ? null : d;
 }
 
@@ -17642,8 +17666,8 @@ function taskIsLate(t) {
 function wasSubmittedLate(t) {
   const timing = taskTiming(t);
   if (timing.submitted_late === true || timing.late === true) return true;
-  if (!timing.submitted_at || !t.deadline) return false;
-  return new Date(timing.submitted_at).getTime() > new Date(t.deadline).getTime();
+  if (!timing.submitted_at || !(t.deadline_at || t.deadline)) return false;
+  return new Date(timing.submitted_at).getTime() > new Date(t.deadline_at || t.deadline).getTime();
 }
 
 function statusBadgeForTask(t) {
@@ -17662,7 +17686,7 @@ function renderLatenessPanel(t) {
   const submitted = timing.submitted_at ? 'Submitted: ' + fmtDate(timing.submitted_at) + '. ' : '';
   return `<div class="lateness-panel">
     <div class="lateness-panel-title">Automatic lateness record</div>
-    <div class="lateness-panel-text">${submitted}Deadline: ${fmtDate(t.deadline)}. This task is marked as <strong>${formatLateDuration(mins)}</strong>.</div>
+    <div class="lateness-panel-text">${submitted}Deadline: ${fmtDeadline(t)}. This task is marked as <strong>${formatLateDuration(mins)}</strong>.</div>
   </div>`;
 }
 
@@ -18902,7 +18926,7 @@ function renderEmpDashboard() {
       <td><button class="order-link" data-task-id="${escJS(t.id)}" onclick="event.stopPropagation();openTaskDetailsPage('${escJS(t.id)}', { returnPage: 'emp-dashboard' })">${t.id}</button></td>
       <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.subject}</td>
       <td><span class="badge badge-style">${t.style}</span></td>
-      <td style="color:var(--rust);">${fmtDate(t.deadline)}</td>
+      <td style="color:var(--rust);">${fmtDeadline(t)}</td>
       <td>${statusBadgeForTask(t)}</td>
       <td>${payBadge(t.payment)}</td>
       <td style="font-weight:600;">KES ${t.total.toLocaleString()}</td>
@@ -18938,7 +18962,7 @@ function renderStudentDashboard() {
       <td><button class="order-link" data-task-id="${escJS(t.id)}" onclick="event.stopPropagation();openTaskDetailsPage('${escJS(t.id)}', { returnPage: 'student-dashboard' })">${esc(t.id)}</button></td>
       <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.subject || '')}</td>
       <td><span class="badge badge-style">${esc(t.style || '')}</span></td>
-      <td style="color:var(--rust);">${fmtDate(t.deadline)}</td>
+      <td style="color:var(--rust);">${fmtDeadline(t)}</td>
       <td>${statusBadgeForTask(t)}</td>
       <td>${payBadge(t.payment)}</td>
       <td class="text-gold">${esc(studentTaskAmountText(t))}</td>
@@ -18991,7 +19015,7 @@ function renderEmpTasks() {
       <td><button class="order-link" data-task-id="${escJS(t.id)}" onclick="event.stopPropagation();openTaskDetailsPage('${escJS(t.id)}', { returnPage: 'emp-tasks' })">${t.id}</button></td>
       <td style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.subject}</td>
       <td><span class="badge badge-style">${t.style}</span></td>
-      <td style="color:var(--rust);white-space:nowrap;">${fmtDate(t.deadline)}</td>
+      <td style="color:var(--rust);white-space:normal;">${fmtDeadline(t)}</td>
       <td>${statusBadgeForTask(t)}</td>
       <td style="font-size:12px;color:var(--muted);">${esc(t.taken_by_name || (t.taken_by ? 'Assigned' : 'Unassigned'))}${t.taken_by ? publicRatingPanelForUser(t.taken_by, 'writer', { compact:true }) + smallPartnerProfileButton(t.taken_by, t.taken_by_name) + reminderMiniStatus(t) : ''}</td>
       <td>${payBadge(t.payment)}</td>
@@ -19030,7 +19054,7 @@ function empViewTask(id) {
       <div class="text-muted">Style</div><div><span class="badge badge-style">${t.style}</span></div>
       <div class="text-muted">Pages</div><div>${t.pages}</div>
       <div class="text-muted">Words</div><div>${t.words?.toLocaleString() || '—'}</div>
-      <div class="text-muted">Deadline</div><div style="color:var(--rust);font-weight:500;">${fmtDate(t.deadline)}</div>
+      <div class="text-muted">Deadline</div><div style="color:var(--rust);font-weight:500;">${fmtDeadline(t)}</div>
       <div class="text-muted">Amount</div><div style="font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:700;color:var(--teal-dark);">KES ${t.total.toLocaleString()}</div>
       <div class="text-muted">Payment</div><div>${payBadge(t.payment)}</div>
       <div class="text-muted">Writer</div><div>${t.taken_by_name || '<em>Unassigned</em>'}${t.taken_by ? '<span class="preferred-writer-badge">Direct / assigned writer</span>' + publicRatingPanelForUser(t.taken_by, 'writer', { compact:true }) : ''}${currentUser?.role === 'employer' && t.taken_by ? smallPartnerProfileButton(t.taken_by, t.taken_by_name) : ''}</div>
@@ -19227,7 +19251,7 @@ function renderWriterDashboard() {
   if (currentWork) {
     const priorityTasks = myTasks
       .filter(t => ['progress', 'late', 'revision'].includes(t.status))
-      .sort((a, b) => new Date(a.deadline || 0) - new Date(b.deadline || 0))
+      .sort((a, b) => new Date(a.deadline_at || a.deadline || 0) - new Date(b.deadline_at || b.deadline || 0))
       .slice(0, 4);
 
     if (!priorityTasks.length) {
@@ -19239,11 +19263,11 @@ function renderWriterDashboard() {
         </div>`;
     } else {
       currentWork.innerHTML = priorityTasks.map(t => {
-        const deadlineTime = new Date(t.deadline || 0).getTime();
+        const deadlineTime = new Date(t.deadline_at || t.deadline || 0).getTime();
         const hoursLeft = Number.isFinite(deadlineTime) ? Math.ceil((deadlineTime - Date.now()) / 3600000) : null;
         const urgency = hoursLeft === null
           ? 'Deadline pending'
-          : (hoursLeft < 0 ? 'Overdue' : (hoursLeft < 24 ? `${hoursLeft}h remaining` : `${Math.ceil(hoursLeft / 24)}d remaining`));
+          : (deadlineTime < Date.now() ? 'Overdue' : (hoursLeft < 24 ? `${hoursLeft}h remaining` : `${Math.ceil(hoursLeft / 24)}d remaining`));
         return `
           <div class="premium-work-item" role="button" tabindex="0"
             onclick="openTaskDetailsPage('${escJS(t.id)}', { returnPage: 'writer-dashboard' })"
@@ -19254,7 +19278,7 @@ function renderWriterDashboard() {
             </div>
             <div class="premium-work-deadline">
               <b>${esc(urgency)}</b>
-              <span>${fmtDate(t.deadline)}</span>
+              <span>${fmtDeadline(t)}</span>
             </div>
           </div>`;
       }).join('');
@@ -19295,7 +19319,7 @@ function renderAvailableOrders() {
         <div class="order-card-meta-item"><strong>${t.level}</strong>Level</div>
         <div class="order-card-meta-item"><strong>${t.pages} pages</strong>Length</div>
         <div class="order-card-meta-item"><strong>${t.words?.toLocaleString() || '—'}</strong>Words</div>
-        <div class="order-card-meta-item" style="color:var(--rust);"><strong style="color:var(--rust);">${fmtDate(t.deadline)}</strong>Deadline</div>
+        <div class="order-card-meta-item" style="color:var(--rust);"><strong style="color:var(--rust);">${fmtDeadline(t)}</strong>Deadline</div>
       </div>
       ${t.requirements ? `<div style="font-size:11px;color:var(--muted);margin-bottom:12px;">📌 ${esc(t.requirements)}</div>` : ''}
       ${parseInstructionFiles(t.instruction_files).length ? `<div style="font-size:11px;color:var(--teal-dark);margin-bottom:12px;font-weight:700;">📎 ${parseInstructionFiles(t.instruction_files).length} instruction file(s) attached</div>` : ''}
@@ -19329,7 +19353,7 @@ function openTakeOrderModal(id) {
         <div><span class="text-muted">Style: </span>${esc(t.style)}</div>
         <div><span class="text-muted">Pages: </span>${esc(t.pages)}</div>
         <div><span class="text-muted">Words: </span>${t.words?.toLocaleString() || '—'}</div>
-        <div><span class="text-muted">Deadline: </span><span style="color:var(--rust);">${fmtDate(t.deadline)}</span></div>
+        <div><span class="text-muted">Deadline: </span><span style="color:var(--rust);">${fmtDeadline(t)}</span></div>
         <div><span class="text-muted">Employer: </span>${esc(t.posted_by_name || t.posted_by || '—')}</div>
       </div>
       ${publicRatingPanelForUser(t.posted_by, 'employer', { limit:2 })}
@@ -19395,7 +19419,7 @@ function renderWriterTasks() {
       <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.subject}<span class="public-rating-mini">Employer: ${esc(t.posted_by_name || t.posted_by || '—')} · ${ratingChipForUser(t.posted_by, 'employer')}</span></td>
       <td><span class="badge badge-style">${t.style}</span></td>
       <td>${t.pages}</td>
-      <td style="color:var(--rust);white-space:nowrap;">${fmtDate(t.deadline)}</td>
+      <td style="color:var(--rust);white-space:normal;">${fmtDeadline(t)}</td>
       <td>${statusBadgeForTask(t)}</td>
       <td style="font-weight:600;">KES ${t.total.toLocaleString()}</td>
       <td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-outline btn-sm" onclick="empViewTask('${t.id}')">View</button>${!hasOpenDispute(t) ? `<button class="btn btn-warn btn-sm" onclick="openDisputeModal('${t.id}')">Dispute</button>` : `<button class="btn btn-warn btn-sm" onclick="navigate('disputes')">View Dispute</button>`}${t.status === 'completed' ? `<button class="btn btn-primary btn-sm" onclick="openRatingModal('${t.id}','employer')">Rate</button>` : ''}</div></td>
@@ -19505,7 +19529,7 @@ function renderDisputesPage() {
         <div class="dispute-card-head">
           <div>
             <div class="dispute-card-title"><button class="order-link" onclick="empViewTask('${t.id}')">${t.id}</button> — ${esc(t.subject)}</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(t.style || '—')} · ${t.pages || '—'} pages · Due ${fmtDate(t.deadline)}</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(t.style || '—')} · ${t.pages || '—'} pages · Due ${fmtDeadline(t)}</div>
           </div>
           <div>${disputeStatusBadge(d)}</div>
         </div>
@@ -19616,7 +19640,7 @@ function renderRevisions() {
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;">
         <div>
           <h2>${esc(t.id)} · ${esc(t.subject || 'Untitled')}</h2>
-          <div class="revision-meta">${esc(t.level)} · ${esc(t.style)} · ${esc(t.pages)} pages · <strong>Due: ${fmtDate(t.deadline)}</strong></div>
+          <div class="revision-meta">${esc(t.level)} · ${esc(t.style)} · ${esc(t.pages)} pages · <strong>Due: ${fmtDeadline(t)}</strong></div>
         </div>
         <div class="badge badge-revision" style="flex-shrink:0;"><span class="dot"></span>Revision</div>
       </div>
@@ -19683,7 +19707,7 @@ function showSelectedSubmitTask() {
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px;">
       <div>
         <div style="font-family:'Cormorant Garamond',serif;font-size:21px;font-weight:700;color:var(--ink);"><button class="order-link" onclick="event.stopPropagation();empViewTask('${t.id}')">${t.id}</button> — ${esc(t.subject)}</div>
-        <div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(t.level)} · ${esc(t.style)} · ${Number(t.pages || 0)} pages · Due ${fmtDate(t.deadline)}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(t.level)} · ${esc(t.style)} · ${Number(t.pages || 0)} pages · Due ${fmtDeadline(t)}</div>
       </div>
       ${statusBadgeForTask(t)}
     </div>
@@ -19918,7 +19942,7 @@ function writerLoadTracker() {
   document.getElementById('wtr-d-subject').textContent = t.subject;
   document.getElementById('wtr-d-style').textContent = t.style;
   document.getElementById('wtr-d-pages').textContent = t.pages;
-  document.getElementById('wtr-d-deadline').textContent = fmtDate(t.deadline);
+  document.getElementById('wtr-d-deadline').textContent = fmtDeadline(t);
   document.getElementById('wtr-d-amount').textContent = 'KES ' + t.total.toLocaleString();
 
   const steps = [
@@ -22664,7 +22688,7 @@ renderAvailableOrders = function() {
         <div class="order-card-meta-item"><strong>${esc(t.level)}</strong>Level</div>
         <div class="order-card-meta-item"><strong>${Number(t.pages || 0)} pages</strong>Length</div>
         <div class="order-card-meta-item"><strong>${Number(t.words || 0).toLocaleString() || '—'}</strong>Words</div>
-        <div class="order-card-meta-item" style="color:var(--rust);"><strong style="color:var(--rust);">${fmtDate(t.deadline)}</strong>Deadline</div>
+        <div class="order-card-meta-item" style="color:var(--rust);"><strong style="color:var(--rust);">${fmtDeadline(t)}</strong>Deadline</div>
       </div>
       ${t.requirements ? `<div style="font-size:11px;color:var(--muted);margin-bottom:12px;">📌 ${esc(t.requirements)}</div>` : ''}
       ${parseInstructionFiles(t.instruction_files).length ? `<div style="font-size:11px;color:var(--teal-dark);margin-bottom:12px;font-weight:700;">📎 ${parseInstructionFiles(t.instruction_files).length} instruction file(s) attached</div>` : ''}
@@ -22692,7 +22716,7 @@ openTakeOrderModal = function(id) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;">
         <div><span class="text-muted">Level: </span>${esc(t.level)}</div><div><span class="text-muted">Style: </span>${esc(t.style)}</div>
         <div><span class="text-muted">Pages: </span>${esc(t.pages)}</div><div><span class="text-muted">Words: </span>${Number(t.words || 0).toLocaleString() || '—'}</div>
-        <div><span class="text-muted">Deadline: </span><span style="color:var(--rust);">${fmtDate(t.deadline)}</span></div><div><span class="text-muted">Posted by: </span>${student ? 'International Student' : esc(t.posted_by_name || t.posted_by || '—')}</div>
+        <div><span class="text-muted">Deadline: </span><span style="color:var(--rust);">${fmtDeadline(t)}</span></div><div><span class="text-muted">Posted by: </span>${student ? 'International Student' : esc(t.posted_by_name || t.posted_by || '—')}</div>
       </div>
       ${publicRatingPanelForUser(t.posted_by, 'employer', { limit:2 })}
       <div style="margin-top:12px;font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:700;color:var(--teal-dark);">${writerPayoutText(t)}</div>
@@ -22737,7 +22761,7 @@ renderWriterTasks = function() {
     <tr>
       <td><button class="order-link" onclick="event.stopPropagation();empViewTask('${escJS(t.id)}')">${esc(t.id)}</button></td>
       <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.subject)}<span class="public-rating-mini">${isStudentTask(t) ? 'International Student' : 'Employer: ' + esc(t.posted_by_name || t.posted_by || '—')} · ${ratingChipForUser(t.posted_by, 'employer')}</span></td>
-      <td><span class="badge badge-style">${esc(t.style)}</span></td><td>${Number(t.pages || 0)}</td><td style="color:var(--rust);white-space:nowrap;">${fmtDate(t.deadline)}</td><td>${statusBadgeForTask(t)}</td>
+      <td><span class="badge badge-style">${esc(t.style)}</span></td><td>${Number(t.pages || 0)}</td><td style="color:var(--rust);white-space:normal;">${fmtDeadline(t)}</td><td>${statusBadgeForTask(t)}</td>
       <td style="font-weight:600;">${writerPayoutText(t)}${isStudentTask(t) ? '<div style="font-size:11px;color:var(--muted);">Standard payout</div>' : ''}</td>
       <td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-outline btn-sm" onclick="empViewTask('${escJS(t.id)}')">View</button>${!hasOpenDispute(t) ? `<button class="btn btn-warn btn-sm" onclick="openDisputeModal('${escJS(t.id)}')">Dispute</button>` : `<button class="btn btn-warn btn-sm" onclick="navigate('disputes')">View Dispute</button>`}${t.status === 'completed' ? `<button class="btn btn-primary btn-sm" onclick="openRatingModal('${escJS(t.id)}','employer')">Rate</button>` : ''}</div></td>
     </tr>`).join('');
@@ -25018,7 +25042,7 @@ function renderBidRequestsPage() {
           <div>
             <div class="bid-request-detail-title">${esc(selected.id)} — ${esc(selected.subject || 'Order')}</div>
             <div class="text-muted" style="font-size:13px;line-height:1.55;margin-top:4px;">
-              ${Number(selected.pages || 0)} page${Number(selected.pages || 0) === 1 ? '' : 's'} · ${esc(selected.level || '')} · ${esc(selected.style || '')} · Due ${fmtDate(selected.deadline)}
+              ${Number(selected.pages || 0)} page${Number(selected.pages || 0) === 1 ? '' : 's'} · ${esc(selected.level || '')} · ${esc(selected.style || '')} · Due ${fmtDeadline(selected)}
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -25308,7 +25332,7 @@ function renderWriterBidsPage() {
             <div>
               <div class="writer-bid-title">${esc(t.id)} — ${esc(t.subject || 'Untitled')}</div>
               <div class="writer-bid-meta">
-                Employer/Student: ${esc(t.posted_by_name || t.posted_by || '—')} · ${Number(t.pages || 0)} page${Number(t.pages || 0) === 1 ? '' : 's'} · ${esc(t.style || '')} · Due ${fmtDate(t.deadline)}
+                Employer/Student: ${esc(t.posted_by_name || t.posted_by || '—')} · ${Number(t.pages || 0)} page${Number(t.pages || 0) === 1 ? '' : 's'} · ${esc(t.style || '')} · Due ${fmtDeadline(t)}
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -25540,10 +25564,7 @@ function openResolveDisputeModal(id, mode = 'standard') {
 
   const deadlineInput = document.getElementById('resolve-new-deadline');
   if (deadlineInput) {
-    const current = t.deadline ? new Date(t.deadline) : new Date();
-    const suggested = new Date(current.getTime());
-    suggested.setDate(suggested.getDate() + 2);
-    deadlineInput.value = suggested.toISOString().slice(0, 10);
+    deadlineInput.value = suggestedDeadline(t);
   }
 
   toggleResolveDisputeDeadline();
@@ -25669,7 +25690,7 @@ function renderDisputesPage() {
         <div class="dispute-card-head">
           <div>
             <div class="dispute-card-title"><button class="order-link" onclick="empViewTask('${t.id}')">${esc(t.id)}</button> — ${esc(t.subject)}</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(t.style || '—')} · ${t.pages || '—'} pages · Due ${fmtDate(t.deadline)} · ${esc(roleLabel)}</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(t.style || '—')} · ${t.pages || '—'} pages · Due ${fmtDeadline(t)} · ${esc(roleLabel)}</div>
           </div>
           <div>${disputeStatusBadge(d)}</div>
         </div>
@@ -25680,7 +25701,7 @@ function renderDisputesPage() {
           <div class="dispute-meta-item"><div class="dispute-meta-label">Reason</div><div class="dispute-meta-value">${esc(d.reason || 'Dispute')}</div></div>
           <div class="dispute-meta-item"><div class="dispute-meta-label">Requested outcome</div><div class="dispute-meta-value">${esc(d.requested_outcome || '—')}</div></div>
           <div class="dispute-meta-item"><div class="dispute-meta-label">Date opened</div><div class="dispute-meta-value">${fmtDate(d.created_at)}</div></div>
-          <div class="dispute-meta-item"><div class="dispute-meta-label">Current deadline</div><div class="dispute-meta-value">${fmtDate(t.deadline)}</div></div>
+          <div class="dispute-meta-item"><div class="dispute-meta-label">Current deadline</div><div class="dispute-meta-value">${fmtDeadline(t)}</div></div>
         </div>
 
         ${extension ? `<div class="dispute-extension-panel">
@@ -25690,7 +25711,7 @@ function renderDisputesPage() {
 
         <div class="dispute-note"><strong>Writer/party explanation:</strong><br>${esc(d.note || 'No explanation added.')}</div>
 
-        ${d.resolution_note ? `<div class="dispute-resolution-note"><strong>Resolution:</strong><br>${esc(d.resolution_note)}${d.extended_deadline_to ? `<br><strong>New deadline:</strong> ${fmtDate(d.extended_deadline_to)}` : ''}</div>` : ''}
+        ${d.resolution_note ? `<div class="dispute-resolution-note"><strong>Resolution:</strong><br>${esc(d.resolution_note)}${d.extended_deadline_to ? `<br><strong>New deadline:</strong> ${fmtDeadline(d.extended_deadline_to)}` : ''}</div>` : ''}
 
         ${isJwAdmin() ? `<div class="admin-override-strip">Admin can review and override this dispute, extend deadlines, mark it resolved, or inspect the linked task and messages.</div>` : ''}
 
@@ -26467,7 +26488,7 @@ function renderTaskDetailsPageLegacyV1() {
             <div class="task-detail-kicker">📌 Task Details</div>
             <h1 class="task-detail-title">${safeTitle}</h1>
             <div class="task-detail-sub">
-              ${Number(t.pages || 0)} page${Number(t.pages || 0) === 1 ? '' : 's'} · ${esc(t.level || 'Level')} · ${esc(t.style || 'Style')} · Due ${fmtDate(t.deadline)}
+              ${Number(t.pages || 0)} page${Number(t.pages || 0) === 1 ? '' : 's'} · ${esc(t.level || 'Level')} · ${esc(t.style || 'Style')} · Due ${fmtDeadline(t)}
             </div>
           </div>
           <div class="task-detail-actions">${taskDetailActionsHtml(t)}</div>
@@ -26483,7 +26504,7 @@ function renderTaskDetailsPageLegacyV1() {
           <div class="task-detail-stat"><div class="task-detail-stat-label">Posted By</div><div class="task-detail-stat-value">${esc(postedBy)}</div></div>
           <div class="task-detail-stat"><div class="task-detail-stat-label">Pages</div><div class="task-detail-stat-value">${esc(t.pages || '—')}</div></div>
           <div class="task-detail-stat"><div class="task-detail-stat-label">Words</div><div class="task-detail-stat-value">${t.words ? Number(t.words).toLocaleString() : '—'}</div></div>
-          <div class="task-detail-stat"><div class="task-detail-stat-label">Deadline</div><div class="task-detail-stat-value">${fmtDate(t.deadline)}</div></div>
+          <div class="task-detail-stat"><div class="task-detail-stat-label">Deadline</div><div class="task-detail-stat-value">${fmtDeadline(t)}</div></div>
         </div>
 
         ${taskDetailPartnerHtml(t)}
@@ -28005,7 +28026,7 @@ function renderTaskDetailsPage() {
             <div class="task-detail-kicker">📌 Task Details</div>
             <h1 class="task-detail-title">${safeTitle}</h1>
             <div class="task-detail-sub">
-              ${Number(t.pages || 0)} page${Number(t.pages || 0) === 1 ? '' : 's'} · ${esc(t.level || 'Level')} · ${esc(t.style || 'Style')} · Due ${fmtDate(t.deadline)}
+              ${Number(t.pages || 0)} page${Number(t.pages || 0) === 1 ? '' : 's'} · ${esc(t.level || 'Level')} · ${esc(t.style || 'Style')} · Due ${fmtDeadline(t)}
             </div>
           </div>
           <div class="task-detail-actions">${taskDetailActionsHtml(t)}</div>
@@ -28021,7 +28042,7 @@ function renderTaskDetailsPage() {
           <div class="task-detail-stat"><div class="task-detail-stat-label">Posted By</div><div class="task-detail-stat-value">${esc(postedBy)}</div></div>
           <div class="task-detail-stat"><div class="task-detail-stat-label">Pages</div><div class="task-detail-stat-value">${esc(t.pages || '—')}</div></div>
           <div class="task-detail-stat"><div class="task-detail-stat-label">Words</div><div class="task-detail-stat-value">${t.words ? Number(t.words).toLocaleString() : '—'}</div></div>
-          <div class="task-detail-stat"><div class="task-detail-stat-label">Deadline</div><div class="task-detail-stat-value">${fmtDate(t.deadline)}</div></div>
+          <div class="task-detail-stat"><div class="task-detail-stat-label">Deadline</div><div class="task-detail-stat-value">${fmtDeadline(t)}</div></div>
         </div>
 
         ${taskRevisionNotice(t)}
@@ -28680,7 +28701,7 @@ window.taskDetailActionsHtml=function(t){
   return a.join('')
 };
 function partner(t){try{if(typeof partnerRatingPanelForTask==='function')return partnerRatingPanelForTask(t)}catch(e){}return''}function files(t){try{if(typeof renderInstructionFiles==='function')return renderInstructionFiles(t)}catch(e){}return''}function flow(t){var p=[];try{if(currentUser&&currentUser.role==='writer'&&!t.taken_by&&t.status==='pending'&&typeof bidRequestPanelForWriter==='function')p.push('<div class="task-detail-section"><div class="task-detail-section-title">Writer Request</div>'+bidRequestPanelForWriter(t)+'</div>');else if((currentUser&&['employer','student'].includes(currentUser.role)||(typeof isJwAdmin==='function'&&isJwAdmin()))&&typeof renderEmployerBidPanel==='function')p.push('<div class="task-detail-section"><div class="task-detail-section-title">Writer Requests / Bids</div>'+renderEmployerBidPanel(t)+'</div>')}catch(e){}try{if(typeof renderReassignStatusPanel==='function'){var r=renderReassignStatusPanel(t);if(r)p.push('<div class="task-detail-section">'+r+'</div>')}}catch(e){}try{if(typeof renderLatenessPanel==='function'){var l=renderLatenessPanel(t);if(l)p.push('<div class="task-detail-section">'+l+'</div>')}}catch(e){}return p.join('')}
-window.renderTaskDetailsPage=function(){var w=q('task-details-wrap');if(!w)return;var t=findTask(activeTaskId);if(!t){w.innerHTML='<div class="empty-state"><div class="empty-icon">⏳</div><p>Keeping this task open while the latest details reconnect…</p></div>';if(typeof window.jwRecoverOpenTask==='function')window.jwRecoverOpenTask(activeTaskId);return}window.__jwLastRenderedTaskSnapshot={id:String(t.id||activeTaskId),task:{...t}};try{var can=(typeof canCurrentUserSeeTask==='function'&&canCurrentUserSeeTask(t))||(currentUser&&currentUser.role==='writer'&&t.status==='pending'&&!t.taken_by)||(typeof isJwAdmin==='function'&&isJwAdmin());if(!can){w.innerHTML='<div class="empty-state"><div class="empty-icon">🔒</div><p>You do not have permission to view this task.</p><button class="btn btn-primary" onclick="returnFromTaskDetails(event)">Go Back</button></div>';return}}catch(e){}var posted=t.posted_by_name||t.posted_by||'—',writer=t.taken_by_name||t.taken_by||'Unassigned';w.innerHTML='<div class="task-detail-page-card"><div class="task-detail-cover"><div class="task-detail-cover-top"><div><div class="task-detail-kicker">📌 Task Details</div><h1 class="task-detail-title">'+esc(t.id)+' — '+esc(t.subject||'Task')+'</h1><div class="task-detail-sub">'+Number(t.pages||0)+' page'+(Number(t.pages||0)===1?'':'s')+' · '+esc(t.level||'Level')+' · '+esc(t.style||'Style')+' · Due '+fmtDate(t.deadline)+'</div></div><div class="task-detail-actions">'+taskDetailActionsHtml(t)+'</div></div></div><div class="task-detail-body"><div class="task-detail-grid"><div class="task-detail-stat"><div class="task-detail-stat-label">Status</div><div class="task-detail-stat-value">'+(typeof statusBadgeForTask==='function'?statusBadgeForTask(t):esc(t.status||'—'))+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Payment</div><div class="task-detail-stat-value">'+(typeof payBadge==='function'?payBadge(t.payment):esc(t.payment||'—'))+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Visible Amount</div><div class="task-detail-stat-value">'+esc(amountText(t))+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Writer</div><div class="task-detail-stat-value">'+esc(writer)+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Posted By</div><div class="task-detail-stat-value">'+esc(posted)+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Pages</div><div class="task-detail-stat-value">'+esc(t.pages||'—')+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Words</div><div class="task-detail-stat-value">'+(t.words?Number(t.words).toLocaleString():'—')+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Deadline</div><div class="task-detail-stat-value">'+fmtDate(t.deadline)+'</div></div></div>'+taskRevisionNotice(t)+partner(t)+'<div class="task-detail-section"><div class="task-detail-section-title">Instructions / Description</div><div class="task-detail-text">'+esc(t.description||t.instructions||'No written instructions were provided.')+'</div></div>'+(t.requirements?'<div class="task-detail-section"><div class="task-detail-section-title">Special Requirements</div><div class="task-detail-text">'+esc(t.requirements)+'</div></div>':'')+files(t)+flow(t)+'<div class="task-detail-danger-note">Keep order communication, files, disputes, revisions, and approvals inside Janelle Writes so the platform can protect both sides.</div></div></div>';try{var title=q('page-title');if(title)title.textContent=t.id}catch(e){}};
+window.renderTaskDetailsPage=function(){var w=q('task-details-wrap');if(!w)return;var t=findTask(activeTaskId);if(!t){w.innerHTML='<div class="empty-state"><div class="empty-icon">⏳</div><p>Keeping this task open while the latest details reconnect…</p></div>';if(typeof window.jwRecoverOpenTask==='function')window.jwRecoverOpenTask(activeTaskId);return}window.__jwLastRenderedTaskSnapshot={id:String(t.id||activeTaskId),task:{...t}};try{var can=(typeof canCurrentUserSeeTask==='function'&&canCurrentUserSeeTask(t))||(currentUser&&currentUser.role==='writer'&&t.status==='pending'&&!t.taken_by)||(typeof isJwAdmin==='function'&&isJwAdmin());if(!can){w.innerHTML='<div class="empty-state"><div class="empty-icon">🔒</div><p>You do not have permission to view this task.</p><button class="btn btn-primary" onclick="returnFromTaskDetails(event)">Go Back</button></div>';return}}catch(e){}var posted=t.posted_by_name||t.posted_by||'—',writer=t.taken_by_name||t.taken_by||'Unassigned';w.innerHTML='<div class="task-detail-page-card"><div class="task-detail-cover"><div class="task-detail-cover-top"><div><div class="task-detail-kicker">📌 Task Details</div><h1 class="task-detail-title">'+esc(t.id)+' — '+esc(t.subject||'Task')+'</h1><div class="task-detail-sub">'+Number(t.pages||0)+' page'+(Number(t.pages||0)===1?'':'s')+' · '+esc(t.level||'Level')+' · '+esc(t.style||'Style')+' · Due '+fmtDeadline(t)+'</div></div><div class="task-detail-actions">'+taskDetailActionsHtml(t)+'</div></div></div><div class="task-detail-body"><div class="task-detail-grid"><div class="task-detail-stat"><div class="task-detail-stat-label">Status</div><div class="task-detail-stat-value">'+(typeof statusBadgeForTask==='function'?statusBadgeForTask(t):esc(t.status||'—'))+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Payment</div><div class="task-detail-stat-value">'+(typeof payBadge==='function'?payBadge(t.payment):esc(t.payment||'—'))+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Visible Amount</div><div class="task-detail-stat-value">'+esc(amountText(t))+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Writer</div><div class="task-detail-stat-value">'+esc(writer)+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Posted By</div><div class="task-detail-stat-value">'+esc(posted)+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Pages</div><div class="task-detail-stat-value">'+esc(t.pages||'—')+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Words</div><div class="task-detail-stat-value">'+(t.words?Number(t.words).toLocaleString():'—')+'</div></div><div class="task-detail-stat"><div class="task-detail-stat-label">Deadline</div><div class="task-detail-stat-value">'+fmtDeadline(t)+'</div></div></div>'+taskRevisionNotice(t)+partner(t)+'<div class="task-detail-section"><div class="task-detail-section-title">Instructions / Description</div><div class="task-detail-text">'+esc(t.description||t.instructions||'No written instructions were provided.')+'</div></div>'+(t.requirements?'<div class="task-detail-section"><div class="task-detail-section-title">Special Requirements</div><div class="task-detail-text">'+esc(t.requirements)+'</div></div>':'')+files(t)+flow(t)+'<div class="task-detail-danger-note">Keep order communication, files, disputes, revisions, and approvals inside Janelle Writes so the platform can protect both sides.</div></div></div>';try{var title=q('page-title');if(title)title.textContent=t.id}catch(e){}};
 var __jwTaskDetailRendererWithMemory=window.renderTaskDetailsPage;
 window.renderTaskDetailsPage=function(){
   var detailId=String(window._activeTaskDetailId||'').trim()||String(activeTaskId||'').trim();
@@ -31482,7 +31503,7 @@ renderWriterBidsPage = function() {
             <div>
               <div class="writer-bid-title">${esc(t.id)} — ${esc(t.subject || 'Untitled')}</div>
               <div class="writer-bid-meta">
-                Employer/Student: ${esc(t.posted_by_name || t.posted_by || '—')} · ${Number(t.pages || 0)} page${Number(t.pages || 0) === 1 ? '' : 's'} · ${esc(t.style || '')} · Due ${fmtDate(t.deadline)}
+                Employer/Student: ${esc(t.posted_by_name || t.posted_by || '—')} · ${Number(t.pages || 0)} page${Number(t.pages || 0) === 1 ? '' : 's'} · ${esc(t.style || '')} · Due ${fmtDeadline(t)}
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -31526,7 +31547,7 @@ function jwWriterTaskRow(t) {
       </td>
       <td><span class="badge badge-style">${esc(t.style || '')}</span></td>
       <td>${esc(t.pages || '—')}</td>
-      <td style="color:var(--rust);white-space:nowrap;">${fmtDate(t.deadline)}</td>
+      <td style="color:var(--rust);white-space:normal;">${fmtDeadline(t)}</td>
       <td>${typeof statusBadgeForTask === 'function' ? statusBadgeForTask(t) : esc(t.status || 'progress')}</td>
       <td style="font-weight:600;">KES ${Number(amount || 0).toLocaleString()}</td>
       <td>
@@ -33057,6 +33078,10 @@ function jwClearPostingRequestId() {
 dbInsertTaskSafe = async function(task) {
   const payload = {
     ...task,
+    ...(task.deadline?.includes('T') ? {
+      deadline: task.deadline.slice(0,10),
+      deadline_at: deadlineInstant(task.deadline)
+    } : {}),
     client_request_id: task.client_request_id || jwGetPostingRequestId(),
     instruction_link: String(task.instruction_link || document.getElementById('emp-instruction-link')?.value || '').trim()
   };
@@ -34485,7 +34510,7 @@ function jwMessageContextHtml(task, scope = 'standard') {
   if (isStudentOrder(task)) {
     participants.push(jwMessageParticipantHtml('Janelle Writes Admin', 'Workspace support'));
   }
-  const deadline = task.deadline && typeof fmtDate === 'function' ? fmtDate(task.deadline) : 'Not set';
+  const deadline = task.deadline && typeof fmtDate === 'function' ? fmtDeadline(task) : 'Not set';
   const payment = jwMessageReadable(task.payment || task.payment_status, 'Pending');
 
   return `
@@ -34541,7 +34566,7 @@ function jwMessageMobileContextHtml(task) {
   const submissionCount = typeof parseSubmittedFiles === 'function'
     ? parseSubmittedFiles(task.submitted_files).length
     : (Array.isArray(task.submitted_files) ? task.submitted_files.length : 0);
-  const deadline = task.deadline && typeof fmtDate === 'function' ? fmtDate(task.deadline) : 'Not set';
+  const deadline = task.deadline && typeof fmtDate === 'function' ? fmtDeadline(task) : 'Not set';
   return `<details class="jw-mobile-task-context">
     <summary>
       <i class="bi bi-info-circle" aria-hidden="true"></i>
@@ -35602,7 +35627,10 @@ function jwCanWriterRequestExtension(t) {
 }
 
 async function jwWorkflowRpc(name, args) {
-  const { data, error } = await _sb.rpc(name, args);
+  // Older pending requests carry dates only. Keep them on the date-only RPC.
+  const deadline = args.p_new_deadline || args.p_requested_deadline;
+  const rpc = deadline?.includes('T') ? name + '_timed' : name;
+  const { data, error } = await _sb.rpc(rpc, args);
   if (error) throw error;
   return Array.isArray(data) ? data[0] : data;
 }
@@ -35635,15 +35663,12 @@ function openDeadlineExtensionModal(taskId, mode = 'extend') {
     notify(requesting ? 'This task is not eligible for an extension request.' : 'You cannot extend this task deadline.');
     return;
   }
-  const currentDate = t.deadline ? new Date(`${String(t.deadline).slice(0,10)}T12:00:00`) : new Date();
-  const suggested = new Date(Math.max(currentDate.getTime(), Date.now()));
-  suggested.setDate(suggested.getDate() + 2);
   document.getElementById('deadline-extension-task-id').value = t.id;
   document.getElementById('deadline-extension-mode').value = mode;
-  document.getElementById('deadline-extension-date').value = suggested.toISOString().slice(0,10);
+  document.getElementById('deadline-extension-date').value = suggestedDeadline(t);
   document.getElementById('deadline-extension-note').value = '';
   document.getElementById('deadline-extension-title').textContent = requesting ? 'Request Deadline Extension' : 'Extend Task Deadline';
-  document.getElementById('deadline-extension-sub').textContent = `${t.id} — current deadline ${fmtDate(t.deadline)}`;
+  document.getElementById('deadline-extension-sub').textContent = `${t.id} — current deadline ${fmtDeadline(t)}`;
   document.getElementById('deadline-extension-note-label').textContent = requesting ? 'Reason for Request' : 'Note to Writer';
   document.getElementById('deadline-extension-submit').textContent = requesting ? 'Send Request' : 'Extend Deadline';
   document.getElementById('modal-deadline-extension').classList.add('open');
@@ -35652,7 +35677,7 @@ function openDeadlineExtensionModal(taskId, mode = 'extend') {
 async function confirmDeadlineExtension() {
   const taskId = document.getElementById('deadline-extension-task-id').value;
   const mode = document.getElementById('deadline-extension-mode').value;
-  const newDeadline = document.getElementById('deadline-extension-date').value;
+  const newDeadline = deadlineInstant(document.getElementById('deadline-extension-date').value);
   const note = document.getElementById('deadline-extension-note').value.trim();
   if (!newDeadline) return notify('Please choose a new deadline.');
   if (mode === 'request' && note.length < 10) return notify('Please explain why you need more time (at least 10 characters).');
@@ -35699,7 +35724,7 @@ function jwDeadlineExtensionPanel(t) {
     const pending = String(item.status || '').toLowerCase() === 'pending';
     const actions = pending && jwCanOwnerExtend(t) ? `<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-success btn-sm" onclick="respondDeadlineExtension('${escJS(t.id)}','${escJS(item.id)}','approved')">Approve</button><button class="btn btn-outline btn-sm" onclick="respondDeadlineExtension('${escJS(t.id)}','${escJS(item.id)}','rejected')">Decline</button></div>` : '';
     const deadline = item.approved_deadline || item.requested_deadline || '';
-    return `<div class="public-rating-review"><strong>${esc(String(item.status || 'pending').toUpperCase())}</strong> · ${deadline ? `Requested date: ${fmtDate(deadline)}` : 'Deadline update'}<br>${item.reason ? esc(item.reason) : '<span class="text-muted">No note added.</span>'}${actions}</div>`;
+    return `<div class="public-rating-review"><strong>${esc(String(item.status || 'pending').toUpperCase())}</strong> · ${deadline ? `Requested deadline: ${fmtDeadline(deadline)}` : 'Deadline update'}<br>${item.reason ? esc(item.reason) : '<span class="text-muted">No note added.</span>'}${actions}</div>`;
   }).join('');
   return `<div class="task-detail-section" id="jw-deadline-extension-panel"><div class="task-detail-section-title">Deadline Extensions</div><div style="display:grid;gap:10px;">${rows}</div></div>`;
 }
@@ -35738,7 +35763,7 @@ confirmResolveDispute = async function() {
   const id = document.getElementById('resolve-dispute-task-id')?.value || _activeResolveDisputeId;
   const type = document.getElementById('resolve-dispute-type')?.value || 'standard';
   const note = (document.getElementById('resolve-dispute-note')?.value || '').trim();
-  const newDeadline = document.getElementById('resolve-new-deadline')?.value || null;
+  const newDeadline = type === 'extend_deadline' ? deadlineInstant(document.getElementById('resolve-new-deadline')?.value) : null;
   try {
     setLoading(true);
     const row = await jwWorkflowRpc('jw_resolve_dispute', { p_task_id:id, p_action:'resolved', p_resolution_type:type, p_note:note, p_new_deadline:newDeadline });
