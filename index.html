@@ -25716,7 +25716,7 @@ function renderDisputesPage() {
 
         ${isJwAdmin() ? `<div class="admin-override-strip">Admin can review and override this dispute, extend deadlines, mark it resolved, or inspect the linked task and messages.</div>` : ''}
 
-        <div class="dispute-actions">
+        <div class="dispute-actions" data-dispute-order="${open ? esc(t.id) : ''}">
           <button class="btn btn-outline btn-sm" onclick="empViewTask('${escJS(t.id)}')">View Order</button>
           <button class="btn btn-outline btn-sm" onclick="openMessagesForTask('${escJS(t.id)}')">Message</button>
           ${canExtend ? `<button class="btn btn-success btn-sm" onclick="extendDeadlineAndResolve('${escJS(t.id)}')">⏰ Extend Deadline & Resolve</button>` : ''}
@@ -25728,6 +25728,19 @@ function renderDisputesPage() {
     `;
   }).join('');
 
+  if (!isJwAdmin() && list.some(hasOpenDispute)) {
+    const viewer = currentUser;
+    const groups = wrap.querySelectorAll('[data-dispute-order]');
+    jwFunds.rows().then(states => {
+      if (!states || currentUser !== viewer) return;
+      for (const group of groups) {
+        if (!group.isConnected || !states.has(group.dataset.disputeOrder)) continue;
+        group.querySelectorAll('button:nth-of-type(n+3)').forEach(button => button.remove());
+        group.closest('.dispute-card')?.querySelector('.dispute-extension-panel')?.remove();
+        group.append('Only an administrator can release this dispute hold.');
+      }
+    }).catch(() => {}); // The database still enforces the hold.
+  }
   updateBadges();
 }
 

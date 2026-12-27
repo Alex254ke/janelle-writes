@@ -42,12 +42,25 @@ returns void language sql security definer set search_path='' as $$
  where nullif(trim(recipient),'') is not null
 $$;
 
+create function jw_private.initialize_order_fee() returns trigger language plpgsql set search_path='' as $$
+begin
+ new.commission_rate:=0.05;
+ new.commission_amount:=round(new.total*0.05,2);
+ new.writer_payout:=new.total-new.commission_amount;
+ new.commission_paid:=false;
+ return new;
+end $$;
+revoke all on function jw_private.initialize_order_fee() from public,anon,authenticated;
+create trigger jw_initialize_order_fee before insert on public.jw_tasks
+for each row execute function jw_private.initialize_order_fee();
+
 create function jw_private.track_earnings() returns trigger language plpgsql security definer set search_path='' as $$
 declare e jw_private.earnings; changed boolean; label text;
 begin
  if tg_op='INSERT' then
-   if new.status is distinct from 'pending' or new.payment is distinct from 'unpaid' then
-     raise exception 'New orders must start pending and unpaid';
+   if (new.status='pending' or (new.status in ('progress','in_progress') and nullif(trim(new.taken_by),'') is not null)) is not true
+     or new.payment is distinct from 'unpaid' then
+     raise exception 'New orders must start unpaid and pending or assigned';
    end if;
    insert into jw_private.earnings(task_id) values(new.id);
    return null;
