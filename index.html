@@ -14798,7 +14798,9 @@ body.dark-mode .jw-live-indicator {
 </aside>
 
 <link rel="stylesheet" href="/assets/operations.css">
-<script src="/assets/operations.js?v=6"></script>
+<link rel="stylesheet" href="/assets/earnings.css">
+<script src="/assets/operations.js?v=7"></script>
+<script src="/assets/earnings.js"></script>
 <link rel="stylesheet" href="/assets/inbox-alerts.css?v=chat3">
 <script src="/assets/inbox-alerts.js"></script>
 <link rel="stylesheet" href="/assets/bid-chat.css">
@@ -17746,6 +17748,7 @@ function statusBadge(s) {
 }
 
 function payBadge(p) {
+  if (currentUser?.role==='writer' && p==='paid') return '<span class="badge badge-paid">Funded</span>';
   if (p === 'paid') return '<span class="badge badge-paid">✓ Paid</span>';
   if (p === 'pending_review') return '<span class="badge badge-pending">Pending Review</span>';
   return '<span class="badge badge-unpaid">Unpaid</span>';
@@ -22872,6 +22875,7 @@ renderWriterEarningsPage = function() {
 };
 
 const _jwStudentOrigRenderWalletPage = renderWalletPage;
+renderWriterEarningsPage = () => jwFunds.wallet(document.getElementById('writer-earnings-wrap'));
 renderWalletPage = async function() {
   if (currentUser?.role !== 'student') return _jwStudentOrigRenderWalletPage();
   const wrap = document.getElementById('wallet-wrap');
@@ -32959,6 +32963,14 @@ if (typeof renderWalletPage === 'function' && !renderWalletPage.__jwPesapalPatch
   const __jwOriginalRenderWalletPagePesapal = renderWalletPage;
   renderWalletPage = async function() {
     const result = await __jwOriginalRenderWalletPagePesapal.apply(this, arguments);
+    if(currentUser?.role==='writer' && document.getElementById('wallet-wrap')){
+      const wrap=document.getElementById('wallet-wrap');
+      wrap.querySelector('[data-order-wallet]')?.remove();
+      const target=document.createElement('div');
+      target.dataset.orderWallet='true';
+      wrap.prepend(target);
+      jwFunds.wallet(target);
+    }
     setTimeout(jwMountPesapalWalletCard, 30);
     return result;
   };
@@ -35868,6 +35880,7 @@ if (typeof window.renderTaskDetailsPage === 'function' && !window.renderTaskDeta
     const body = document.querySelector('#task-details-wrap .task-detail-body');
     const danger = body?.querySelector('.task-detail-danger-note');
     const panel = t ? jwDeadlineExtensionPanel(t) : '';
+    jwFunds.detail(body,t);
     if (panel && danger && !body.querySelector('#jw-deadline-extension-panel')) danger.insertAdjacentHTML('beforebegin', panel);
     return result;
   };

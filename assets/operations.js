@@ -123,7 +123,7 @@ async function jwOperations(page){
         prev.onclick=()=>{offset-=10;draw()};next.onclick=()=>{offset+=10;draw()};
       };
     }else{
-      const [orders,credits,quotes,checks,mail,receipts]=await Promise.all([
+      const [orders,credits,quotes,checks,mail,receipts,states]=await Promise.all([
         opsAll(()=>{
           const q=_sb.from('jw_tasks').select('id,subject,total,created_at,status,payment,posted_by,posted_by_name,taken_by,taken_by_name,writer_payout,commission_amount,commission_rate,student_order,order_type,mpesa_code,disputes')
             .is('duplicate_of',null).neq('status','cancelled').order('created_at',{ascending:false}).order('id');
@@ -133,7 +133,8 @@ async function jwOperations(page){
         admin?opsAll(()=>_sb.from('jw_student_assignment_financials').select('task_id,student_total,currency_code').order('task_id')):[],
         admin?opsAll(()=>_sb.from('jw_checkouts').select('task_id,reference,state,amount').neq('state','pending').order('reference')):[],
         admin?opsAll(()=>_sb.from('jw_mail_events').select('id,task_id,kind,attempts,created_at').is('sent_at',null).order('id')):[],
-        admin?opsAll(()=>_sb.from('jw_payout_receipts').select('task_id,reference').order('task_id')):[]
+        admin?opsAll(()=>_sb.from('jw_payout_receipts').select('task_id,reference').order('task_id')):[],
+        admin||writer?jwFunds.rows():null
       ]);
       if(user!==currentUser||!head.isConnected)return;
       const paid=new Map(credits.map(c=>[c.task_id,c]));
@@ -154,9 +155,12 @@ async function jwOperations(page){
         t.net=taskCommission(t).payout;
         const credit=paid.get(t.id);
         t.settled=credit?.writer===t.taken_by?.toLowerCase()?credit?.method:null;
-        t.eligible=!credit&&t.status==='completed'&&t.payment==='paid'&&t.taken_by&&Number(t.writer_payout)>0&&!hold.has(t.id)&&!hasOpenDispute(t);
+        t.release=states?.get(t.id);
+        t.funding=writer&&t.payment==='paid'?'Funded':t.payment;
+        t.eligible=!!states&&!t.release&&!credit&&t.status==='completed'&&t.payment==='paid'&&t.taken_by&&Number(t.writer_payout)>0&&!hold.has(t.id)&&!hasOpenDispute(t);
         t.legacy=t.eligible && Date.parse(t.created_at)<Date.parse('2026-12-18T13:36:00Z');
-        t.due=t.eligible&&!t.legacy;
+        t.due=t.release?['requested','available','processing','failed'].includes(t.release.state):t.eligible&&!t.legacy;
+        t.payoutLabel=t.release?jwFunds.labels[t.release.state]:t.settled||(t.legacy?'Verify history':t.due?'Due':'On hold');
         t.label=(student?'Student':t.posted_by_name||'Employer')+' → '+(t.taken_by_name||'Unassigned');
         if(t.taken_by){
           const key=JSON.stringify([t.posted_by,t.taken_by]).toLowerCase();
@@ -167,6 +171,10 @@ async function jwOperations(page){
       const modes={'All orders':()=>true,'Unpaid':t=>t.payment==='unpaid','Till review':t=>t.payment==='pending_review',
         'Paid orders':t=>t.payment==='paid','Writer due':t=>t.due,'Check historical payouts':t=>t.legacy,'Writer settled':t=>t.settled,'Partner invoices':()=>true};
       if(admin){
+        const centre=document.createElement('section');
+        head.prepend(centre);
+        jwFunds.render(centre,orders.filter(t=>t.release&&!t.training).map(t=>jwFunds.combine(t,t.release,t.settled,true)),true,()=>jwOperations(page));
+        if(!states)centre.querySelector('[role=status]').textContent='Preview only · Payment actions are unavailable until the database upgrade.';
         modes['Completed · unpaid and unassigned']=needsOrderRecordReview;
         modes['QA records (non-billable)']=t=>t.training;
       }
@@ -181,8 +189,8 @@ async function jwOperations(page){
         d.innerHTML=`<small>Janelle Writes / Account invoice · INV-${esc(p.id)}</small>
           <h2>${esc(p.label)}</h2><p>Statement as of ${new Date().toLocaleDateString('en-GB')} · ${p.rows.length} orders</p>
           ${p.rows.map(t=>`<article><div><b>${esc(t.id)}</b><small>${esc(t.created_at.slice(0,10))} · ${esc(t.subject)}</small></div>
-            <div>${opsMoney(t.charge,t.currency)}<small>${esc(t.payment)}</small></div>
-            ${writer||admin?`<div>Net ${opsMoney(t.net)}<small>Fee ${opsMoney(Number(t.total)-t.net)} · ${esc(t.settled||(t.legacy?'Verify history':t.due?'Due':'On hold'))}</small></div>`:''}</article>`).join('')}
+            <div>${opsMoney(t.charge,t.currency)}<small>${esc(t.funding)}</small></div>
+            ${writer||admin?`<div>Net ${opsMoney(t.net)}<small>Fee ${opsMoney(Number(t.total)-t.net)} · ${esc(t.payoutLabel)}</small></div>`:''}</article>`).join('')}
           <p>Order total: ${opsCharges(p.rows)} · Unconfirmed: ${opsCharges(due)}</p>
           ${writer||admin?'<b>Writer payout due: '+opsMoney(total(p.rows.filter(t=>t.due),'net'))+'</b>':''}
           <div class="ops-bar"><button>Close</button><button class="on">Print / PDF</button></div>`;
@@ -193,8 +201,8 @@ async function jwOperations(page){
           columns:writer||admin?['Order / Subject','Charge / Payment','Net / Fee / Payout']:['Order / Subject','Charge / Payment'],
           rows:p.rows.map(t=>[
             [t.id,t.created_at.slice(0,10)+' · '+t.subject],
-            [opsMoney(t.charge,t.currency),t.payment],
-            ...(writer||admin?[[opsMoney(t.net),'Fee '+opsMoney(Number(t.total)-t.net)+' · '+(t.settled||(t.legacy?'Verify history':t.due?'Due':'On hold'))]]:[])
+            [opsMoney(t.charge,t.currency),t.funding],
+            ...(writer||admin?[[opsMoney(t.net),'Fee '+opsMoney(Number(t.total)-t.net)+' · '+t.payoutLabel]]:[])
           ]),
           totals:[['Order total',opsCharges(p.rows)],['Unconfirmed',opsCharges(due)],
             ...(writer||admin?[['Writer payout due',opsMoney(total(p.rows.filter(t=>t.due),'net'))]]:[])]
@@ -216,7 +224,7 @@ async function jwOperations(page){
           `<article><div><b>${esc(t.id)}</b><small>${esc(t.label)} · ${esc(t.status)}</small>
           ${admin&&needsOrderRecordReview(t)?'<small class="record-check">Check assignment and payment history</small>':''}</div>
           <div>${opsMoney(t.charge,t.currency)}<small>${esc(t.payment)} · ${online.has(t.id)?'Pesapal':esc(t.mpesa_code||'')}</small></div>
-          <div>Net ${opsMoney(t.net)}<small>${esc(t.settled||(t.legacy?'Verify history':t.due?'Writer due':'On hold'))} ${esc(refs.get(t.id)||'')}</small></div>
+          <div>Net ${opsMoney(t.net)}<small>${esc(t.payoutLabel)} ${esc(refs.get(t.id)||'')}</small></div>
           <div>${t.pair?'<button data-invoice="'+t.i+'">Invoice</button>':''}
           ${t.eligible?'<button class="on" data-pay="'+t.i+'">Record payout</button>':''}
           ${t.payment==='pending_review'&&t.mpesa_code&&t.currency==='KES'&&t.charge>0?'<button data-review="'+t.i+'">Verify till</button>':''}</div></article>`);
