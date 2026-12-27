@@ -20832,9 +20832,8 @@ function shouldAlertForIncomingMessage(task, lastMessage, previousMessages = [],
 }
 
 function notifyIncomingMessage(task, lastMessage) {
-  jwAlerts.liveMessage(task,lastMessage);
   const orderId = task?.id || 'this order';
-  if(document.visibilityState!=='hidden')notify('', 'message', {
+  if(jwAlerts.liveMessage(task,lastMessage))notify('', 'message', {
     title: 'New message received',
     body: `Order ${orderId} has a new chat update.`,
     onClick: () => openMessagesForTask(orderId)
@@ -30241,7 +30240,7 @@ jwAddNotification = function({ key, type = 'general', title, body, taskId = '', 
   jwWriteNotifications(_jwNotificationRows);
   jwRenderNotifications();
 
-  if (sound) { jwAlerts.liveEvent(local); jwPlayNotificationSound(type,local.title); }
+  if (sound && jwAlerts.liveEvent(local)) jwPlayNotificationSound(type,local.title);
   if (popup) {
     try { notify('🔔 ' + local.title, null); } catch {}
     jwBrowserNotify(local);
@@ -30369,8 +30368,7 @@ function jwStartNotificationsTableRealtime() {
             if (known && normalized.type === 'assigned' && row.read_at == null &&
                 jwIsNotificationKnownRead(normalized)) jwMarkNotificationReadInSupabase(normalized.id).catch(()=>{});
             if (payload.eventType === 'INSERT' && normalized.unread && !known) {
-              if(document.visibilityState!=='hidden'){
-                jwAlerts.liveEvent(normalized);
+              if(jwAlerts.liveEvent(normalized)){
                 jwPlayNotificationSound(normalized.type,normalized.title);
                 try { jwShowInboxEvent(normalized); } catch {}
               }
@@ -31710,8 +31708,7 @@ function jwReceiveAssignment(row,previous,eventType) {
   _jwNotificationRows = jwMergeNotificationRows([local],jwReadNotifications());
   jwWriteNotifications(_jwNotificationRows);
   jwRenderNotifications();
-  if (document.visibilityState !== 'hidden') {
-    jwAlerts.liveEvent(local);
+  if (jwAlerts.liveEvent(local)) {
     jwPlayNotificationSound('assigned',local.title);
     jwShowInboxEvent(local);
   }

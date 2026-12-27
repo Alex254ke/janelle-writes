@@ -13,7 +13,7 @@ function client(role,email){
     const jwReadNotifications=()=>rows,jwMergeNotificationRows=list=>list;
     const jwIsNotificationKnownRead=()=>false,jwWriteNotifications=list=>rows.push(...list);
     const jwRenderNotifications=()=>{},jwBrowserNotify=n=>browser.push(n);
-    const jwAlerts={liveEvent(){}},jwPlayNotificationSound=t=>sounds.push(t);
+    const jwAlerts={liveEvent:()=>true},jwPlayNotificationSound=t=>sounds.push(t);
     const notify=(_,sound,details)=>alerts.push(details);
     ${handlers}
     return {send:jwNotifyWriterAssigned,receive:jwReceiveAssignment};

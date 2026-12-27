@@ -22,15 +22,17 @@ const jwAlerts = (() => {
     if(/reminder|overdue|now late/i.test(title))return 'reminder';
     if(/new review received|review posted/i.test(title))return 'review';
     if(/new task request|task request sent/i.test(title))return 'bid';
+    if(/^new (?:student )?(?:order|work|task) posted\b/i.test(title))return 'order';
+    if(/^new (?:chat )?message received\b/i.test(title))return 'message';
     if(/ready for review/i.test(title))return 'submitted';
     if(/deadline|extension/i.test(title))return 'deadline';
     if(/dispute/i.test(title))return 'dispute';
     if(/rating|rated/i.test(title))return 'review';
     if(/cancelled|canceled/i.test(title))return 'cancelled';
-    if(/completed|approved work|marked complete/i.test(title))return 'completed';
-    if(/revision/i.test(title))return 'revision';
     if(/wallet|withdrawal|deposit/i.test(title))return 'wallet';
     if(/payment (confirmed|received|successful|completed)|marked (as )?paid|\bpaid in full\b/i.test(title))return 'paid';
+    if(/completed|approved work|marked complete/i.test(title))return 'completed';
+    if(/revision/i.test(title))return 'revision';
     if(/assigned|assignment received/i.test(title))return 'assigned';
     if(/submitted|submission received/i.test(title))return 'submitted';
     if(/\bbid\b/i.test(title))return 'bid';
@@ -195,8 +197,8 @@ const jwAlerts = (() => {
     if(session!==owner()){reset();return}
     const items=collect(groups(),jwReadNotifications());
     const fresh=[...items].filter(([key])=>!lastSeen.has(key));
-    lastSeen=new Set(items.keys());
-    try{sessionStorage.setItem('jw:shown:'+session,JSON.stringify([...lastSeen]))}catch{}
+    // A partial sync is not evidence that previously announced events are new.
+    remember([...items.keys()]);
     jwRenderNotifications();
     if(!fresh.length)return;
     const chats=fresh.filter(([,id])=>id);
@@ -214,27 +216,41 @@ const jwAlerts = (() => {
       title:'While you were away',body:parts.join(' · '),duration:7000,onClick:()=>jwToggleNotifications(true)
     });
   }
-  function schedule(){
-    if(!owner())return;
+  function bindSession(){
     if(session!==owner()){
       if(session)reset();
       session=owner();
       try{lastSeen=new Set(JSON.parse(sessionStorage.getItem('jw:shown:'+session)||'[]'))}catch{}
     }
+  }
+  function schedule(){
+    if(!owner())return;
+    bindSession();
     ready=true;
     clearTimeout(timer);
     timer=setTimeout(reconcile,1200);
   }
-  function seen(key){
-    if(document.visibilityState!=='hidden' && session===owner()){
+  function remember(keys){
+    // Keep the current unread set plus a bounded history for reconnects.
+    for(const key of keys){
+      lastSeen.delete(key);
       lastSeen.add(key);
-      try{sessionStorage.setItem('jw:shown:'+session,JSON.stringify([...lastSeen]))}catch{}
     }
+    const limit=Math.max(1000,keys.length);
+    while(lastSeen.size>limit)lastSeen.delete(lastSeen.values().next().value);
+    try{sessionStorage.setItem('jw:shown:'+session,JSON.stringify([...lastSeen]))}catch{}
+  }
+  function announce(key){
+    if(document.visibilityState==='hidden'||!owner())return false;
+    bindSession();
+    if(lastSeen.has(key))return false;
+    remember([key]);
+    return true;
   }
   function liveMessage(t,m){
-    seen(JSON.stringify(['chat',t.id,m.id||m.at,m.sender_email]));
+    return announce(JSON.stringify(['chat',t.id,m.id||m.at,m.sender_email]));
   }
-  function liveEvent(n){seen('event:'+(n.key||n.id))}
+  function liveEvent(n){return announce('event:'+(n.key||n.id))}
   function visibleThread(){
     if(document.visibilityState==='hidden')return '';
     const active=document.querySelector('.page.active');

@@ -106,6 +106,38 @@ test('only confirmed sign-ins play login, not session restores or denied access'
   assert.equal(html.match(/playSound\('login'\)/g).length,2);
 });
 
+test('partial inbox refresh and reconnect do not replay chat or assignment alerts',()=>{
+  const f=fixture();
+  const assignment={key:'assigned:A',type:'assigned',title:'Task assigned to you'};
+  f.events.push(assignment);
+  f.sync();
+  f.events.length=0;
+  f.sync();
+  f.events.push(assignment);
+  const restored=f.load();
+  f.sync(restored);
+  assert.equal(restored.liveEvent(assignment),false);
+  assert.equal(restored.liveMessage({id:'order'},incoming),true);
+  f.sync(restored);
+  f.messages.push(incoming);
+  f.sync(restored);
+  assert.equal(restored.liveMessage({id:'order'},incoming),false);
+  assert.equal(f.toasts.length,1);
+  f.messages.push({...incoming,id:'next'});
+  f.sync(restored);
+  assert.equal(f.toasts.at(-1).tone,'message');
+  assert.equal(f.toasts.length,2);
+});
+
+test('an early live event before the initial sync is announced only once',()=>{
+  const f=fixture();
+  const event={key:'bid:1',type:'bid'};
+  assert.equal(f.app.liveEvent(event),true);
+  f.events.push(event);
+  f.sync();
+  assert.equal(f.toasts.length,0);
+});
+
 test('every sound has distinct notes, respects mute, and waits for interaction',()=>{
   const {app,env,notes}=fixture();
   app.play('message');assert.equal(notes.length,0);
@@ -126,6 +158,9 @@ test('alerts distinguish incoming work and confirmed money from requests',()=>{
   const {app}=fixture();
   for(const [title,key] of [
     ['New task request','bid'],['Task assigned to you','assigned'],
+    ['Payment completed','paid'],['Wallet withdrawal completed','wallet'],
+    ['New order posted','order'],['New message received','message'],
+    ['Order completed','completed'],['Payment pending','warning'],
     ['New review received','review'],['Task ready for review','submitted'],
     ['Deadline reminder','reminder'],['Payment request sent.','general'],
     ['Order payment confirmed','paid'],['Payment failed','error']
