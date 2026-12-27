@@ -12,6 +12,8 @@ create table jw_private.earnings_log (
  action text not null, actor uuid, at_time timestamptz not null default now(),
  batch uuid, detail text
 );
+alter table jw_private.earnings enable row level security;
+alter table jw_private.earnings_log enable row level security;
 revoke all on jw_private.earnings,jw_private.earnings_log from public,anon,authenticated;
 
 create function jw_private.funds_state(t public.jw_tasks,e jw_private.earnings)
