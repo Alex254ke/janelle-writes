@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';connect-src 'none';form-action 'none';base-uri 'none'">
+<title>Janelle Writes • M-Pesa sandbox</title><link rel="stylesheet" href="./style.css"></head>
+<body><header><strong>Janelle <i>Writes!</i></strong><nav><button id="writer">Writer wallet</button><button id="admin">Admin centre</button></nav><button id="reset">Reset demo</button></header>
+<aside><b>SIMULATION ONLY</b> Sample data resets on reload. No real money, SMS or emails.<span id="clock"></span>
+<button id="day">+24 h</button><button id="clear">+48 h</button><button id="week">+168 h</button></aside>
+<p id="note" role="status"></p><main></main>
+<dialog aria-labelledby="heading"><h2 id="heading"></h2><p id="summary"></p><p id="sample"></p>
+<label>Six-digit demo code<input id="code" maxlength="6" inputmode="numeric" autocomplete="off"></label><p id="error" role="alert"></p>
+<button id="cancel">Cancel</button> <button class="primary" id="confirm">Confirm</button></dialog>
+<script type="module" src="./app.js"></script></body></html>
